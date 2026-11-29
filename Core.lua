@@ -576,9 +576,32 @@ end
 -- Hooks
 -- ***********************************************************************************************
 
--- Called at the end of every ObjectiveTrackerFrame:Update(), including the deferred "dirty" updates.
+-- Other files (Skin.lua) run after every layout pass too; they register here so there's a single
+-- hook on Blizzard's tracker.
+local layoutCallbacks = {};
+function ns.RegisterLayoutCallback(callback)
+	table.insert(layoutCallbacks, callback);
+end
+
+-- Called at the end of every tracker layout pass, including the deferred "dirty" updates. The hooked
+-- method differs per client; see Compat.lua.
+local inLayoutHook = false;
 local function OnTrackerUpdated()
-	RunLayout();
+	if inLayoutHook then
+		return;
+	end
+	inLayoutHook = true;
+	-- pcall so an error can't leave the guard stuck on; the error is still reported normally.
+	local ok, err = pcall(function()
+		RunLayout();
+		for _, callback in ipairs(layoutCallbacks) do
+			callback();
+		end
+	end);
+	inLayoutHook = false;
+	if not ok then
+		geterrorhandler()(err);
+	end
 end
 
 -- Blizzard's UpdateHeight() just set the height it wants; put ours back.
@@ -622,7 +645,7 @@ end
 
 local function InitTracker()
 	tracker = ObjectiveTrackerFrame;
-	hooksecurefunc(tracker, "UpdateHeaderPosition", OnTrackerUpdated);
+	hooksecurefunc(tracker, ns.GetLayoutHookMethod(tracker), OnTrackerUpdated);
 	hooksecurefunc(tracker, "UpdateHeight", OnTrackerHeightUpdated);
 	EventRegistry:RegisterCallback("EditMode.Enter", OnEditModeEnter, ns);
 	EventRegistry:RegisterCallback("EditMode.Exit", OnEditModeExit, ns);

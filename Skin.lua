@@ -456,7 +456,7 @@ end
 function ns.InitSkin(trackerFrame)
 	tracker = trackerFrame;
 	-- Runs after every tracker layout pass, so headers on newly shown modules get styled.
-	hooksecurefunc(tracker, "UpdateHeaderPosition", ApplyTrackerSkin);
+	ns.RegisterLayoutCallback(ApplyTrackerSkin);
 	hooksecurefunc(tracker, "SetBackgroundAlpha", OnSetBackgroundAlpha);
 	ApplyTrackerSkin();
 end
