@@ -58,6 +58,8 @@ local DOWN_ARROW_FRAME_LEVEL = 65;
 local rings = {};
 local masquePieces;
 local usingMasqueBorder = false;
+-- How far the Masque art is pulled in from the skin box's edges (see ShowMasqueBorder).
+local masqueInsetX, masqueInsetY = 0, 0;
 local skinnedBar;
 local barParts;
 
@@ -135,12 +137,15 @@ local function LayoutBorder()
 	LayoutEdgeSet(rings.dark, skinFrame, 3, 1, px);
 	LayoutEdgeSet(rings.inner, skinFrame, 4, 1, px);
 
-	-- Inside the Dark border; with a Masque border, fill nearly to the edge so there's no gap
-	-- between the background and a thinner Masque frame.
-	local inset = (usingMasqueBorder and 1 or BORDER_PIXELS) * px;
+	-- Inside the Dark border; with a Masque border, fill nearly to the frame's outer edge so
+	-- there's no gap between the background and a thinner Masque frame.
+	local insetX, insetY = BORDER_PIXELS * px, BORDER_PIXELS * px;
+	if usingMasqueBorder then
+		insetX, insetY = masqueInsetX + px, masqueInsetY + px;
+	end
 	background:ClearAllPoints();
-	background:SetPoint("TOPLEFT", skinFrame, "TOPLEFT", inset, -inset);
-	background:SetPoint("BOTTOMRIGHT", skinFrame, "BOTTOMRIGHT", -inset, inset);
+	background:SetPoint("TOPLEFT", skinFrame, "TOPLEFT", insetX, -insetY);
+	background:SetPoint("BOTTOMRIGHT", skinFrame, "BOTTOMRIGHT", -insetX, insetY);
 end
 
 -- Shows or hides the Dark border rings (respecting which sides each ring draws).
@@ -163,6 +168,7 @@ local MASQUE_PIECES = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "CENTER", "RIGHT",
 
 
 local masqueBackground;				-- nine pieces of the skin's mask, the shaped background
+local masqueBox;					-- the skin box, pulled in so the Masque art fits inside it
 local masqueFadeInsetX = 0;			-- keeps the bottom fade out of the corner columns
 
 local function CreatePieces(parent, layer, subLevel, withCenter)
@@ -255,10 +261,23 @@ local function ShowMasqueBorder(border)
 		masquePieces = CreatePieces(borderFrame, "BORDER", 5, false);
 	end
 
-	LayoutPieces(masquePieces, skinFrame, border, border.r, border.g, border.b, border.a, border.blendMode);
+	-- Masque art is wider than a button (Caith's is 42 for a 36 button), so laid around the skin
+	-- box as-is it would hang past the box on every side, and on the right that ran past the
+	-- edge of the screen or the tracker's area and got cut off. Pull the box in by the overhang
+	-- so the whole texture sits inside the area the Dark border uses.
+	masqueInsetX = math.max(0, border.overhangX + math.abs(border.offsetX or 0));
+	masqueInsetY = math.max(0, border.overhangY + math.abs(border.offsetY or 0));
+	if not masqueBox then
+		masqueBox = CreateFrame("Frame", nil, skinFrame);
+	end
+	masqueBox:ClearAllPoints();
+	masqueBox:SetPoint("TOPLEFT", skinFrame, "TOPLEFT", masqueInsetX, -masqueInsetY);
+	masqueBox:SetPoint("BOTTOMRIGHT", skinFrame, "BOTTOMRIGHT", -masqueInsetX, masqueInsetY);
+
+	LayoutPieces(masquePieces, masqueBox, border, border.r, border.g, border.b, border.a, border.blendMode);
 
 	-- Keep the bottom fade out of the corner columns, where curved corners are transparent.
-	masqueFadeInsetX = math.max(0, (border.width * border.cornerFractionX) - border.overhangX);
+	masqueFadeInsetX = masqueInsetX + math.max(0, (border.width * border.cornerFractionX) - border.overhangX);
 
 	-- Background shaped like the skin's icon (its mask), so it follows rounded corners instead of
 	-- poking out past them. Without a mask, the plain square background is used.
@@ -267,7 +286,7 @@ local function ShowMasqueBorder(border)
 		if not masqueBackground then
 			masqueBackground = CreatePieces(skinFrame, "BACKGROUND", 1, true);
 		end
-		LayoutPieces(masqueBackground, skinFrame, border.mask, 0, 0, 0, opacity, "BLEND");
+		LayoutPieces(masqueBackground, masqueBox, border.mask, 0, 0, 0, opacity, "BLEND");
 		background:Hide();
 	else
 		HidePieces(masqueBackground);
@@ -360,13 +379,13 @@ local function ApplyTrackerSkin()
 		else
 			HideMasqueBorder();
 			masqueFadeInsetX = 0;
+			masqueInsetX, masqueInsetY = 0, 0;
 			background:Show();
 			ShowRings(true);
 		end
-		if usingMasqueBorder ~= (masqueBorder ~= nil) then
-			usingMasqueBorder = (masqueBorder ~= nil);
-			LayoutBorder();
-		end
+		-- Every time: the background's inset follows the Masque skin's size.
+		usingMasqueBorder = (masqueBorder ~= nil);
+		LayoutBorder();
 
 		background:SetAlpha((GetDB().backgroundOpacity or 60) / 100);
 		tracker.NineSlice:SetAlpha(0);
@@ -531,7 +550,7 @@ local FADE_FRAME_LEVEL = 60;		-- above the scroll bar (+50), below the border (+
 
 local fadeViewport;
 local fadeFrame, fadeTall, fadeMid, fadeShort;
-local appliedFadeInsetX = 0;
+local appliedFadeInsetX, appliedFadeInsetY = 0, 0;
 
 local function SetBottomGradient(texture, alpha)
 	texture:SetGradient("VERTICAL", CreateColor(0, 0, 0, alpha), CreateColor(0, 0, 0, 0));
@@ -605,11 +624,12 @@ function ns.UpdateScrollFade()
 	local height = math.min(FADE_TALL_HEIGHT, viewport:GetHeight() * FADE_MAX_VIEW_FRACTION) + underBorder;
 	local scale = height / FADE_TALL_HEIGHT;
 	-- With a Masque border, stay out of the corner columns (see ShowMasqueBorder).
-	if appliedFadeInsetX ~= masqueFadeInsetX then
-		appliedFadeInsetX = masqueFadeInsetX;
+	-- and, since the Masque art is pulled in from the box, stay above its bottom edge too.
+	if appliedFadeInsetX ~= masqueFadeInsetX or appliedFadeInsetY ~= masqueInsetY then
+		appliedFadeInsetX, appliedFadeInsetY = masqueFadeInsetX, masqueInsetY;
 		fadeFrame:ClearAllPoints();
-		fadeFrame:SetPoint("BOTTOMLEFT", skinFrame, "BOTTOMLEFT", appliedFadeInsetX, 0);
-		fadeFrame:SetPoint("BOTTOMRIGHT", skinFrame, "BOTTOMRIGHT", -appliedFadeInsetX, 0);
+		fadeFrame:SetPoint("BOTTOMLEFT", skinFrame, "BOTTOMLEFT", appliedFadeInsetX, appliedFadeInsetY);
+		fadeFrame:SetPoint("BOTTOMRIGHT", skinFrame, "BOTTOMRIGHT", -appliedFadeInsetX, appliedFadeInsetY);
 	end
 
 	fadeFrame:SetHeight(height);
