@@ -9,8 +9,7 @@
 	                  included;
 	                - a semi-transparent black background (opacity is a setting);
 	                - darker, desaturated header banners;
-	                - a matching flat scroll bar (dark track, charcoal thumb, grey arrows);
-	                - a soft fade along the bottom while there's more to scroll.
+	                - a matching flat scroll bar (dark track, charcoal thumb, grey arrows).
 	  - Masque:   everything from Dark, except the border is the frame of the skin chosen for this
 	              addon's group in Masque (see Masque.lua). Falls back to the Dark border if Masque
 	              isn't loaded, the group is disabled in Masque, or the skin has no frame.
@@ -51,10 +50,8 @@ local tracker;
 local skinFrame, borderFrame, background;
 
 -- Drawing order inside the tracker (frame level above the tracker):
---   background (+0) < quest contents < scroll bar (+50) < bottom fade (+60)
---   < scroll bar's down arrow (+65) < border (+70)
+--   background (+0) < quest contents < scroll bar (+50) < border (+70)
 local BORDER_FRAME_LEVEL = 70;
-local DOWN_ARROW_FRAME_LEVEL = 65;
 local rings = {};
 local masquePieces;
 local usingMasqueBorder = false;
@@ -329,7 +326,7 @@ local function CreateSkinFrame()
 	skinFrame:SetPoint("TOPRIGHT", tracker, "TOPRIGHT", RIGHT_EDGE, PAD_TOP);
 	skinFrame:SetPoint("BOTTOMLEFT", nineSlice, "BOTTOMLEFT", -PAD_LEFT, -PAD_BOTTOM);
 
-	-- The border lives on its own frame so it can draw above the bottom fade and the scroll bar.
+	-- The border lives on its own frame so it can draw above the scroll bar.
 	borderFrame = CreateFrame("Frame", nil, skinFrame);
 	borderFrame:SetAllPoints(skinFrame);
 	borderFrame:SetFrameLevel(tracker:GetFrameLevel() + BORDER_FRAME_LEVEL);
@@ -533,9 +530,6 @@ end
 function ns.SkinScrollBar(bar)
 	skinnedBar = bar;
 
-	-- Lift the down arrow above the bottom fade so it isn't darkened; the rest of the bar stays under it.
-	bar.Forward:SetFrameLevel(tracker:GetFrameLevel() + DOWN_ARROW_FRAME_LEVEL);
-
 	hooksecurefunc(bar.Track.Thumb, "OnButtonStateChanged", UpdateThumbColor);
 	hooksecurefunc(bar.Back, "OnButtonStateChanged", StyleArrow);
 	hooksecurefunc(bar.Forward, "OnButtonStateChanged", StyleArrow);
@@ -549,119 +543,12 @@ function ns.SkinScrollBar(bar)
 end
 
 -- ***********************************************************************************************
--- Bottom fade ("blur")
--- ***********************************************************************************************
--- WoW's UI can't blur what's behind a frame, so this fakes it with three stacked black gradients
--- (tall/faint, medium, short/strong). Together they go from clear to nearly opaque (about 93%) at
--- the bottom edge with a soft, eased falloff. It only shows when there's more content below, and
--- eases out over the last few pixels of scrolling so it's gone at the very bottom.
---
--- It spans the skin's full outer box and sits under the border (the border is drawn above it), so
--- the fade reaches right to the border with no gap. It's drawn above the scroll bar, so the bottom
--- of the bar fades along with the quest text.
-
-local FADE_TALL_HEIGHT = 64;
-local FADE_TALL_ALPHA = 0.55;
-local FADE_MID_HEIGHT = 32;
-local FADE_MID_ALPHA = 0.5;
-local FADE_SHORT_HEIGHT = 14;
-local FADE_SHORT_ALPHA = 0.7;
-local FADE_MAX_VIEW_FRACTION = 0.4;	-- never cover more than this much of the visible list
-local FADE_EASE_DISTANCE = 40;		-- pixels from the bottom over which the fade eases out
-local FADE_FRAME_LEVEL = 60;		-- above the scroll bar (+50), below the border (+70)
-
-local fadeViewport;
-local fadeFrame, fadeTall, fadeMid, fadeShort;
-
-local function SetBottomGradient(texture, alpha)
-	texture:SetGradient("VERTICAL", CreateColor(0, 0, 0, alpha), CreateColor(0, 0, 0, 0));
-end
-
-local function CreateFadeLayer(subLevel, height, alpha)
-	local texture = fadeFrame:CreateTexture(nil, "OVERLAY", nil, subLevel);
-	texture:SetTexture(WHITE);
-	texture:SetPoint("BOTTOMLEFT");
-	texture:SetPoint("BOTTOMRIGHT");
-	texture:SetHeight(height);
-	SetBottomGradient(texture, alpha);
-	return texture;
-end
-
--- Needs the skin frame, which is only created once the skin is first enabled.
-local function CreateFadeFrame()
-	if fadeFrame or not skinFrame then
-		return;
-	end
-
-	fadeFrame = CreateFrame("Frame", nil, skinFrame);
-	fadeFrame:SetFrameLevel(tracker:GetFrameLevel() + FADE_FRAME_LEVEL);
-	-- Full outer box of the skin: the fade runs under the border all the way to its outer edge,
-	-- so no strip of quest text is left uncovered between the fade and the border.
-	fadeFrame:SetPoint("BOTTOMLEFT", skinFrame, "BOTTOMLEFT", 0, 0);
-	fadeFrame:SetPoint("BOTTOMRIGHT", skinFrame, "BOTTOMRIGHT", 0, 0);
-	fadeFrame:SetHeight(FADE_TALL_HEIGHT);
-	fadeFrame:Hide();
-
-	fadeTall = CreateFadeLayer(1, FADE_TALL_HEIGHT, FADE_TALL_ALPHA);
-	fadeMid = CreateFadeLayer(2, FADE_MID_HEIGHT, FADE_MID_ALPHA);
-	fadeShort = CreateFadeLayer(3, FADE_SHORT_HEIGHT, FADE_SHORT_ALPHA);
-end
-
--- Called by Core.lua once its viewport exists.
-function ns.AttachScrollFade(viewport)
-	if fadeViewport then
-		return;
-	end
-	fadeViewport = viewport;
-	viewport:HookScript("OnVerticalScroll", function()
-		ns.UpdateScrollFade();
-	end);
-end
-
-function ns.UpdateScrollFade()
-	local active, viewport, scrollRange = ns.GetScrollInfo();
-	if not (IsSkinEnabled() and active and viewport and scrollRange > 0) then
-		if fadeFrame then
-			fadeFrame:Hide();
-		end
-		return;
-	end
-
-	CreateFadeFrame();
-	if not fadeFrame then
-		return;
-	end
-
-	local remaining = scrollRange - viewport:GetVerticalScroll();
-	local strength = Clamp(remaining / FADE_EASE_DISTANCE, 0, 1);
-	if strength <= 0 then
-		fadeFrame:Hide();
-		return;
-	end
-
-	-- Scale the layers down together on short viewports.
-	-- The bottom few pixels sit under the border, so add that on top of the visible height.
-	local underBorder = (BORDER_PIXELS * GetPixel(skinFrame)) + PAD_BOTTOM;
-	local height = math.min(FADE_TALL_HEIGHT, viewport:GetHeight() * FADE_MAX_VIEW_FRACTION) + underBorder;
-	local scale = height / FADE_TALL_HEIGHT;
-
-	fadeFrame:SetHeight(height);
-	fadeTall:SetHeight(height);
-	fadeMid:SetHeight(FADE_MID_HEIGHT * scale);
-	fadeShort:SetHeight(FADE_SHORT_HEIGHT * scale);
-
-	fadeFrame:SetAlpha(strength);
-	fadeFrame:Show();
-end
-
--- ***********************************************************************************************
 -- Init / settings
 -- ***********************************************************************************************
 
 function ns.ApplySkin()
 	ApplyTrackerSkin();
 	ns.UpdateScrollBarSkin();
-	ns.UpdateScrollFade();
 end
 
 function ns.InitSkin(trackerFrame)

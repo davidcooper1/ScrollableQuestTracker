@@ -423,9 +423,6 @@ local function CreateFrames()
 	if ns.SkinScrollBar then
 		ns.SkinScrollBar(scrollBar);
 	end
-	if ns.AttachScrollFade then
-		ns.AttachScrollFade(viewport);
-	end
 end
 
 local function ReparentModules(parent)
@@ -490,10 +487,6 @@ local function Deactivate()
 		RestoreSavedAnchor();
 		-- Same height Blizzard's ObjectiveTrackerContainerMixin:UpdateHeight() uses for a moved tracker.
 		tracker:SetHeight(math.max(tracker.editModeHeight or 800, GetMustFitHeight()));
-	end
-
-	if ns.UpdateScrollFade then
-		ns.UpdateScrollFade();
 	end
 end
 
@@ -569,18 +562,9 @@ local function RunLayout()
 
 	lastTargetHeight = ComputeTargetHeight(topPadding, contentHeight, truncated);
 	ApplyTrackerHeight(lastTargetHeight);
-
-	if ns.UpdateScrollFade then
-		ns.UpdateScrollFade();
-	end
 end
 
 ns.Refresh = RunLayout;
-
--- Read-only view of the scroll state for Skin.lua.
-function ns.GetScrollInfo()
-	return active, viewport, scrollRange;
-end
 
 -- ***********************************************************************************************
 -- Hooks
