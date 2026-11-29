@@ -373,30 +373,25 @@ local function StyleHeaders(skinned)
 	end
 end
 
-local moreArrowOnSkin = nil;
+local moreGlowOnSkin = nil;
 
--- The "more below" arrow (Core.lua): grey like the scroll bar arrows, and centred on the bottom
--- border in the Dark and Masque styles; Blizzard's colours on the list's bottom edge otherwise.
-local function StyleMoreArrow()
-	local holder, arrow = ns.GetMoreArrow();
-	if not holder then
+-- The "more below" glow (Core.lua) normally spans Blizzard's background; with the Dark or Masque
+-- style it spans the inside of the border instead, so it doesn't spill over it.
+local function AnchorMoreGlow()
+	local glow = ns.GetMoreGlow();
+	local skinned = IsSkinEnabled() and skinFrame ~= nil;
+	if not glow or moreGlowOnSkin == skinned then
 		return;
 	end
-	local skinned = IsSkinEnabled() and skinFrame ~= nil;
-	arrow:SetDesaturated(skinned);
+	moreGlowOnSkin = skinned;
+	glow:ClearAllPoints();
 	if skinned then
-		arrow:SetVertexColor(ARROW_TINT[1], ARROW_TINT[2], ARROW_TINT[3]);
+		local inset = BORDER_PIXELS * GetPixel(skinFrame);
+		glow:SetPoint("BOTTOMLEFT", skinFrame, "BOTTOMLEFT", inset, inset);
+		glow:SetPoint("BOTTOMRIGHT", skinFrame, "BOTTOMRIGHT", -inset, inset);
 	else
-		arrow:SetVertexColor(1, 1, 1);
-	end
-	if moreArrowOnSkin ~= skinned then
-		moreArrowOnSkin = skinned;
-		holder:ClearAllPoints();
-		if skinned then
-			holder:SetPoint("CENTER", skinFrame, "BOTTOM", 0, (BORDER_PIXELS * GetPixel(skinFrame)) / 2);
-		else
-			holder:SetPoint("CENTER", tracker.NineSlice, "BOTTOM", 0, 0);
-		end
+		glow:SetPoint("BOTTOMLEFT", tracker.NineSlice, "BOTTOMLEFT", 0, 0);
+		glow:SetPoint("BOTTOMRIGHT", tracker.NineSlice, "BOTTOMRIGHT", 0, 0);
 	end
 end
 
@@ -445,7 +440,7 @@ local function ApplyTrackerSkin()
 	end
 
 	lastAppliedSkinned = skinned;
-	StyleMoreArrow();
+	AnchorMoreGlow();
 end
 
 -- Blizzard's Opacity setting re-sets the background panel's alpha; keep it hidden while skinned.

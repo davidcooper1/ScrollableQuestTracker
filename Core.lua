@@ -56,11 +56,14 @@ ns.CLIP_RIGHT = CLIP_RIGHT;
 local SCROLLBAR_OFFSET_X = 8;			-- gap between the tracker's right edge and the scroll bar
 local SCROLLBAR_MIN_VIEW_HEIGHT = 60;	-- don't show a bar on tiny viewports (steppers need room)
 
--- "More below" arrow: a small down-chevron centred on the bottom edge of the list, shown while
--- there's more to scroll. Drawn above everything, including the Dark/Masque border (+70).
-local MORE_ARROW_ATLAS = "minimal-scrollbar-arrow-bottom";
-local MORE_ARROW_FRAME_LEVEL = 75;
-local MORE_ARROW_ALPHA = 0.85;
+-- "More below" glow: a soft light rising from the bottom of the list that slowly pulses while
+-- there's more to scroll. Above the quests and scroll bar (+50), below the Dark/Masque border (+70).
+local MORE_GLOW_FRAME_LEVEL = 60;
+local MORE_GLOW_HEIGHT = 28;
+local MORE_GLOW_COLOR = { 1, 0.85, 0.55 };	-- warm, pale gold
+local MORE_GLOW_ALPHA = 0.35;				-- at the bottom edge, at the pulse's brightest
+local MORE_GLOW_PULSE_LOW = 0.3;			-- dimmest point of the pulse (share of full)
+local MORE_GLOW_PULSE_TIME = 1.2;			-- seconds from dim to bright
 -- The scroll bar ends this far above the bottom of the visible list. Keeps its down arrow clear of
 -- the border's bottom-right corner, including curved Masque frames (whose outer corner is
 -- transparent), for every style.
@@ -86,7 +89,7 @@ local lastTargetHeight = nil;
 local scrollRange = 0;
 local canScroll = false;
 local syncingBar = false;
-local moreHolder, moreArrow;
+local moreGlow, moreGlowPulse;
 local fadeTarget = 0;
 local idleTime = 0;
 local reparentedModules = {};
@@ -381,12 +384,12 @@ local function OnViewportMouseWheel(_self, delta)
 	ns.RevealScrollBar();
 end
 
--- Shows the "more below" arrow while the list isn't scrolled to the bottom.
-function ns.UpdateMoreArrow()
-	if not moreHolder then
+-- Shows the "more below" glow while the list isn't scrolled to the bottom.
+function ns.UpdateMoreGlow()
+	if not moreGlow then
 		return;
 	end
-	moreHolder:SetShown(active and canScroll and (scrollRange - viewport:GetVerticalScroll()) > 0.5);
+	moreGlow:SetShown(active and canScroll and (scrollRange - viewport:GetVerticalScroll()) > 0.5);
 end
 
 -- ***********************************************************************************************
@@ -435,27 +438,42 @@ local function CreateFrames()
 	fader:Hide();
 	fader:SetScript("OnUpdate", OnFaderUpdate);
 
-	-- "More below" arrow. Not mouse-enabled, so it never blocks clicks on the quests under it.
-	-- Skin.lua re-anchors it onto the border in the Dark and Masque styles.
-	moreHolder = CreateFrame("Frame", nil, tracker);
-	moreHolder:SetFrameLevel(tracker:GetFrameLevel() + MORE_ARROW_FRAME_LEVEL);
-	moreHolder:SetSize(1, 1);
-	moreHolder:SetPoint("CENTER", tracker.NineSlice, "BOTTOM", 0, 0);
-	moreHolder:Hide();
-	moreArrow = moreHolder:CreateTexture(nil, "OVERLAY");
-	moreArrow:SetAtlas(MORE_ARROW_ATLAS, true);
-	moreArrow:SetPoint("CENTER");
-	moreArrow:SetAlpha(MORE_ARROW_ALPHA);
-	viewport:HookScript("OnVerticalScroll", ns.UpdateMoreArrow);
+	-- "More below" glow. Not mouse-enabled, so it never blocks clicks on the quests under it.
+	-- Spans the list's background; Skin.lua keeps it inside the border in the Dark and Masque styles.
+	moreGlow = CreateFrame("Frame", nil, tracker);
+	moreGlow:SetFrameLevel(tracker:GetFrameLevel() + MORE_GLOW_FRAME_LEVEL);
+	moreGlow:SetPoint("BOTTOMLEFT", tracker.NineSlice, "BOTTOMLEFT", 0, 0);
+	moreGlow:SetPoint("BOTTOMRIGHT", tracker.NineSlice, "BOTTOMRIGHT", 0, 0);
+	moreGlow:SetHeight(MORE_GLOW_HEIGHT);
+	moreGlow:Hide();
+
+	local light = moreGlow:CreateTexture(nil, "OVERLAY");
+	light:SetAllPoints();
+	light:SetTexture("Interface\\Buttons\\WHITE8X8");
+	light:SetBlendMode("ADD");
+	local r, g, b = MORE_GLOW_COLOR[1], MORE_GLOW_COLOR[2], MORE_GLOW_COLOR[3];
+	light:SetGradient("VERTICAL", CreateColor(r, g, b, MORE_GLOW_ALPHA), CreateColor(r, g, b, 0));
+
+	moreGlowPulse = moreGlow:CreateAnimationGroup();
+	moreGlowPulse:SetLooping("BOUNCE");
+	local pulse = moreGlowPulse:CreateAnimation("Alpha");
+	pulse:SetFromAlpha(MORE_GLOW_PULSE_LOW);
+	pulse:SetToAlpha(1);
+	pulse:SetDuration(MORE_GLOW_PULSE_TIME);
+	pulse:SetSmoothing("IN_OUT");
+	moreGlow:SetScript("OnShow", function() moreGlowPulse:Play(); end);
+	moreGlow:SetScript("OnHide", function() moreGlowPulse:Stop(); end);
+
+	viewport:HookScript("OnVerticalScroll", ns.UpdateMoreGlow);
 
 	if ns.SkinScrollBar then
 		ns.SkinScrollBar(scrollBar);
 	end
 end
 
--- The arrow's holder frame and texture, for Skin.lua.
-function ns.GetMoreArrow()
-	return moreHolder, moreArrow;
+-- The glow frame, for Skin.lua.
+function ns.GetMoreGlow()
+	return moreGlow;
 end
 
 local function ReparentModules(parent)
@@ -506,7 +524,7 @@ local function Deactivate()
 	viewport:Hide();
 	scrollBar:Hide();
 	fader:Hide();
-	moreHolder:Hide();
+	moreGlow:Hide();
 
 	tracker:SetClampRectInsets(0, 0, 0, 0);
 
@@ -589,7 +607,7 @@ local function RunLayout()
 	scrollBar:SetShown(canScroll and (viewHeight - SCROLLBAR_BOTTOM_INSET) >= SCROLLBAR_MIN_VIEW_HEIGHT);
 	SyncScrollBar(viewHeight, contentHeight);
 	UpdateFader();
-	ns.UpdateMoreArrow();
+	ns.UpdateMoreGlow();
 
 	if not editMode then
 		EnsureTopAnchor();
