@@ -156,8 +156,8 @@ end
 -- Masque border
 -- ***********************************************************************************************
 -- The Masque skin's button frame, cut into four corners and four stretchable edges (no centre)
--- and placed around the skin box. Corners are the outer ns.MASQUE_CORNER_FRACTION of the texture,
--- drawn at the size they'd have on a button, so the frame keeps its button thickness.
+-- and placed around the skin box. Corners are drawn at the size they'd have on a button, so the
+-- frame keeps its button thickness (where to cut is decided in Masque.lua).
 
 local MASQUE_PIECES = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "CENTER", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" };
 
@@ -192,15 +192,15 @@ local function HidePieces(pieces)
 	end
 end
 
--- Draws `info` (a Masque layer: file, coords, width/height, overhang, offset) as a nine-slice
--- around `box`. Corners are the outer ns.MASQUE_CORNER_FRACTION of the texture, at the size they'd
--- have on a button; edges (and the centre, if present) stretch between them.
+-- Draws `info` (a Masque layer: file, coords, width/height, overhang, corner fractions, offset) as
+-- a nine-slice around `box`. Corners are the outer cornerFractionX/Y of the texture, at the size
+-- they'd have on a button; edges (and the centre, if present) stretch between them.
 local function LayoutPieces(pieces, box, info, r, g, b, a, blendMode)
-	local f = ns.MASQUE_CORNER_FRACTION;
+	local fx, fy = info.cornerFractionX, info.cornerFractionY;
 	local l, rr, t, bb = info.left, info.right, info.top, info.bottom;
-	local x1, x2 = l + (rr - l) * f, rr - (rr - l) * f;
-	local y1, y2 = t + (bb - t) * f, bb - (bb - t) * f;
-	local cornerW, cornerH = info.width * f, info.height * f;
+	local x1, x2 = l + (rr - l) * fx, rr - (rr - l) * fx;
+	local y1, y2 = t + (bb - t) * fy, bb - (bb - t) * fy;
+	local cornerW, cornerH = info.width * fx, info.height * fy;
 	local ox, oy = info.overhangX, info.overhangY;
 	local dx, dy = info.offsetX or 0, info.offsetY or 0;
 	local p = pieces;
@@ -289,7 +289,7 @@ end
 -- furthest content, so nothing (scroll bar arrows, header art, quest text) is under them. The top
 -- edge gets the same treatment (GetMasqueTopEdge); the left and bottom already have room.
 local function GetMasqueRightEdge(border)
-	local cornerInnerFromEdge = (border.width * ns.MASQUE_CORNER_FRACTION) - border.overhangX - (border.offsetX or 0);
+	local cornerInnerFromEdge = (border.width * border.cornerFractionX) - border.overhangX - (border.offsetX or 0);
 	local needed = GetRightContentExtent() + MASQUE_CONTENT_CLEARANCE + cornerInnerFromEdge;
 	return math.max(RIGHT_EDGE, needed);
 end
@@ -321,7 +321,7 @@ end
 -- Same idea as the right edge, for the top: move the box's top up until the top corners end above
 -- everything at the top of the tracker, so they only ever overlap empty space.
 local function GetMasqueTopEdge(border)
-	local cornerInnerFromEdge = (border.height * ns.MASQUE_CORNER_FRACTION) - border.overhangY - (border.offsetY or 0);
+	local cornerInnerFromEdge = (border.height * border.cornerFractionY) - border.overhangY - (border.offsetY or 0);
 	local needed = GetTopContentExtent() + MASQUE_CONTENT_CLEARANCE + cornerInnerFromEdge;
 	return math.max(PAD_TOP, needed);
 end
@@ -344,7 +344,7 @@ local function ShowMasqueBorder(border)
 	LayoutPieces(masquePieces, skinFrame, border, border.r, border.g, border.b, border.a, border.blendMode);
 
 	-- Keep the bottom fade out of the corner columns, where curved corners are transparent.
-	masqueFadeInsetX = math.max(0, (border.width * ns.MASQUE_CORNER_FRACTION) - border.overhangX);
+	masqueFadeInsetX = math.max(0, (border.width * border.cornerFractionX) - border.overhangX);
 
 	-- Background shaped like the skin's icon (its mask), so it follows rounded corners instead of
 	-- poking out past them. Without a mask, the plain square background is used.

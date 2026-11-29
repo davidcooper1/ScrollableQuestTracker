@@ -12,9 +12,9 @@
 	  3. Hands that to Skin.lua, which cuts it into nine pieces (four corners, four stretchable
 	     edges, no centre) and draws it around the tracker.
 
-	Square Masque skins keep their frame within the outer quarter of the texture, so the corners
-	are taken as the outer 25% on each side. Skins that hide both layers (such as Dream or Zoomed)
-	have no border to borrow; Skin.lua then uses the Dark border instead.
+	Where to cut is worked out from where the button's edge sits in each layer (see
+	GetCornerFraction). Skins that hide both layers (such as Dream or Zoomed) have no border to
+	borrow; Skin.lua then uses the Dark border instead.
 
 	Masque 12.1.8 was checked in both WoW Forever and retail; the files used here are identical.
 	Masque is optional: without it, the Masque style isn't available and nothing here runs.
@@ -30,8 +30,18 @@ local GROUP_STATIC_ID = "TrackerBorder";
 -- button's edges by half the difference on each side.
 local BUTTON_SIZE = 36;
 
--- Fraction of the texture (on each side) used for the corners.
-ns.MASQUE_CORNER_FRACTION = 0.25;
+-- Where to cut each layer into corners and edges. Skins place their frame art around the
+-- button's edge, which sits (width - 36) / 2 units in from the texture's edge, and the art's curve
+-- runs a little way inside the button. So each corner covers the part outside the button plus a
+-- quarter of the button inside it. (A fixed share of the texture doesn't work: Blizzard's
+-- UI-Quickslot2, used by the Classic skins, has its frame 12-50 px into a 64 px texture, so a 25%
+-- cut runs through its right and bottom curves and stretches them.)
+local CORNER_INSIDE_BUTTON = BUTTON_SIZE * 0.25;
+local MAX_CORNER_FRACTION = 0.45;
+
+local function GetCornerFraction(size, overhang)
+	return Clamp((overhang + CORNER_INSIDE_BUTTON) / size, 0.05, MAX_CORNER_FRACTION);
+end
 
 local Masque;
 local group;
@@ -123,6 +133,8 @@ local function GetMask(skin)
 		-- A mask smaller than the button sits inside the button's edges by half the difference.
 		overhangX = (width - BUTTON_SIZE) / 2,
 		overhangY = (height - BUTTON_SIZE) / 2,
+		cornerFractionX = GetCornerFraction(width, (width - BUTTON_SIZE) / 2),
+		cornerFractionY = GetCornerFraction(height, (height - BUTTON_SIZE) / 2),
 		offsetX = mask.OffsetX or 0,
 		offsetY = mask.OffsetY or 0,
 	};
@@ -130,8 +142,9 @@ end
 
 -- Returns a description of the border to draw, or nil if the Masque style can't be shown (Masque
 -- missing, the group disabled in Masque, or a skin with no frame layer):
---   { file, left, right, top, bottom, width, height, overhangX, overhangY, offsetX, offsetY,
---     r, g, b, a, blendMode, mask }
+--   { file, left, right, top, bottom, width, height, overhangX, overhangY,
+--     cornerFractionX, cornerFractionY, offsetX, offsetY, r, g, b, a, blendMode, mask }
+-- cornerFractionX/Y: share of the texture (each side) used for the corners; see GetCornerFraction.
 -- offsetX/offsetY are the skin's own offset for the frame (some skins' art isn't centred, e.g.
 -- Blizzard Modern). mask is the skin's icon shape (see GetMask), or nil for no mask.
 function ns.GetMasqueBorder()
@@ -181,6 +194,8 @@ function ns.GetMasqueBorder()
 		width = width, height = height,
 		overhangX = (width - BUTTON_SIZE) / 2,
 		overhangY = (height - BUTTON_SIZE) / 2,
+		cornerFractionX = GetCornerFraction(width, (width - BUTTON_SIZE) / 2),
+		cornerFractionY = GetCornerFraction(height, (height - BUTTON_SIZE) / 2),
 		offsetX = layer.OffsetX or 0,
 		offsetY = layer.OffsetY or 0,
 		r = r or 1, g = g or 1, b = b or 1, a = a or 1,
