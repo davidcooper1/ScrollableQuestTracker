@@ -161,7 +161,6 @@ end
 
 local MASQUE_PIECES = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "CENTER", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" };
 
-local MASQUE_CONTENT_CLEARANCE = 1;	-- gap between the scroll bar's end and a corner's inner edge
 
 local masqueBackground;				-- nine pieces of the skin's mask, the shaped background
 local masqueFadeInsetX = 0;			-- keeps the bottom fade out of the corner columns
@@ -251,21 +250,11 @@ local function HideMasqueBorder()
 	HidePieces(masqueBackground);
 end
 
--- With a curved Masque frame, a corner's outer area is transparent, so anything under it shows
--- through. On the right, the only thing that reaches a corner is the scroll bar's down arrow at the
--- bottom; raise the bar's bottom until it ends above the bottom-right corner. (The bar starts below
--- the header, so the top-right corner is already clear.)
-local function GetScrollBarBottomInset(border)
-	local cornerTopAboveBox = (border.height * border.cornerFractionY) - border.overhangY + (border.offsetY or 0);
-	return cornerTopAboveBox - PAD_BOTTOM + MASQUE_CONTENT_CLEARANCE;
-end
-
 local function ShowMasqueBorder(border)
 	if not masquePieces then
 		masquePieces = CreatePieces(borderFrame, "BORDER", 5, false);
 	end
 
-	ns.SetScrollBarBottomInset(GetScrollBarBottomInset(border));
 	LayoutPieces(masquePieces, skinFrame, border, border.r, border.g, border.b, border.a, border.blendMode);
 
 	-- Keep the bottom fade out of the corner columns, where curved corners are transparent.
@@ -370,7 +359,6 @@ local function ApplyTrackerSkin()
 			ShowMasqueBorder(masqueBorder);
 		else
 			HideMasqueBorder();
-			ns.SetScrollBarBottomInset(0);
 			masqueFadeInsetX = 0;
 			background:Show();
 			ShowRings(true);
@@ -387,7 +375,6 @@ local function ApplyTrackerSkin()
 		if skinFrame then
 			skinFrame:Hide();
 		end
-		ns.SetScrollBarBottomInset(0);
 		tracker.NineSlice:SetAlpha(GetBlizzardBackgroundAlpha());
 		StyleHeaders(false);
 	end
