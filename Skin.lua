@@ -161,12 +161,9 @@ end
 
 local MASQUE_PIECES = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "CENTER", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" };
 
--- Content can draw up to this far right of the tracker without a Masque border: the visible list
--- is clipped at Core's CLIP_RIGHT, and the scroll bar and its arrows sit just past that.
-local MASQUE_CONTENT_CLEARANCE = 1;	-- gap between the furthest content and a corner's inner edge
+local MASQUE_CONTENT_CLEARANCE = 1;	-- gap between the scroll bar's end and a corner's inner edge
 
 local masqueBackground;				-- nine pieces of the skin's mask, the shaped background
-local masqueRightEdge = RIGHT_EDGE;	-- current right edge of the skin box (see GetMasqueRightEdge)
 local masqueFadeInsetX = 0;			-- keeps the bottom fade out of the corner columns
 
 local function CreatePieces(parent, layer, subLevel, withCenter)
@@ -254,51 +251,13 @@ local function HideMasqueBorder()
 	HidePieces(masqueBackground);
 end
 
--- How far right of the tracker the furthest thing drawn on the right can reach: the clipped
--- quest list, the scroll bar and its arrows, and the header art (which is wider than the tracker).
-local function GetRightContentExtent()
-	local trackerRight = tracker:GetRight();
-	local extent = ns.CLIP_RIGHT or 20;
-	if not trackerRight then
-		return extent;
-	end
-
-	-- Measured whether or not each region is currently showing, so the border doesn't move when
-	-- the scroll bar appears or fades.
-	local function Consider(region)
-		local right = region and region:GetRight();
-		if right then
-			extent = math.max(extent, right - trackerRight);
-		end
-	end
-
-	Consider(tracker.Header and tracker.Header.Background);
-	if skinnedBar then
-		Consider(skinnedBar);
-		for _, stepper in ipairs({ skinnedBar.Back, skinnedBar.Forward }) do
-			Consider(stepper);
-			Consider(stepper and stepper.Texture);	-- arrow art can be wider than its button
-		end
-	end
-	return extent;
-end
-
--- With a curved Masque frame, the corners' outer areas are transparent, so whatever sits under
--- them shows through. Move the box's right edge out until the right-hand corners start past the
--- furthest content, so nothing (scroll bar arrows, header art, quest text) is under them. The left
--- side already has room.
-local function GetMasqueRightEdge(border)
-	local cornerInnerFromEdge = (border.width * border.cornerFractionX) - border.overhangX - (border.offsetX or 0);
-	local needed = GetRightContentExtent() + MASQUE_CONTENT_CLEARANCE + cornerInnerFromEdge;
-	return math.max(RIGHT_EDGE, needed);
-end
-
-local function SetSkinRightEdge(rightEdge)
-	if math.abs(rightEdge - masqueRightEdge) < 0.01 then
-		return;
-	end
-	masqueRightEdge = rightEdge;
-	skinFrame:SetPoint("TOPRIGHT", tracker, "TOPRIGHT", rightEdge, PAD_TOP);
+-- With a curved Masque frame, a corner's outer area is transparent, so anything under it shows
+-- through. On the right, the only thing that reaches a corner is the scroll bar's down arrow at the
+-- bottom; raise the bar's bottom until it ends above the bottom-right corner. (The bar starts below
+-- the header, so the top-right corner is already clear.)
+local function GetScrollBarBottomInset(border)
+	local cornerTopAboveBox = (border.height * border.cornerFractionY) - border.overhangY + (border.offsetY or 0);
+	return cornerTopAboveBox - PAD_BOTTOM + MASQUE_CONTENT_CLEARANCE;
 end
 
 local function ShowMasqueBorder(border)
@@ -306,7 +265,7 @@ local function ShowMasqueBorder(border)
 		masquePieces = CreatePieces(borderFrame, "BORDER", 5, false);
 	end
 
-	SetSkinRightEdge(GetMasqueRightEdge(border));
+	ns.SetScrollBarBottomInset(GetScrollBarBottomInset(border));
 	LayoutPieces(masquePieces, skinFrame, border, border.r, border.g, border.b, border.a, border.blendMode);
 
 	-- Keep the bottom fade out of the corner columns, where curved corners are transparent.
@@ -411,7 +370,7 @@ local function ApplyTrackerSkin()
 			ShowMasqueBorder(masqueBorder);
 		else
 			HideMasqueBorder();
-			SetSkinRightEdge(RIGHT_EDGE);
+			ns.SetScrollBarBottomInset(0);
 			masqueFadeInsetX = 0;
 			background:Show();
 			ShowRings(true);
@@ -428,6 +387,7 @@ local function ApplyTrackerSkin()
 		if skinFrame then
 			skinFrame:Hide();
 		end
+		ns.SetScrollBarBottomInset(0);
 		tracker.NineSlice:SetAlpha(GetBlizzardBackgroundAlpha());
 		StyleHeaders(false);
 	end

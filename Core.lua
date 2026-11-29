@@ -374,6 +374,27 @@ end
 -- Frames
 -- ***********************************************************************************************
 
+-- Distance the scroll bar's bottom is raised above the viewport's bottom. Skin.lua sets this for
+-- curved Masque borders, so the bar's down arrow stays clear of the bottom-right corner.
+local scrollBarBottomInset = 0;
+
+local function AnchorScrollBar()
+	scrollBar:ClearAllPoints();
+	scrollBar:SetPoint("TOPLEFT", viewport, "TOPRIGHT", SCROLLBAR_OFFSET_X - CLIP_RIGHT, 0);
+	scrollBar:SetPoint("BOTTOMLEFT", viewport, "BOTTOMRIGHT", SCROLLBAR_OFFSET_X - CLIP_RIGHT, scrollBarBottomInset);
+end
+
+function ns.SetScrollBarBottomInset(inset)
+	inset = math.max(0, inset or 0);
+	if math.abs(inset - scrollBarBottomInset) < 0.01 then
+		return;
+	end
+	scrollBarBottomInset = inset;
+	if scrollBar then
+		AnchorScrollBar();
+	end
+end
+
 local function CreateFrames()
 	if viewport then
 		return;
@@ -394,8 +415,7 @@ local function CreateFrames()
 	barHolder:SetAllPoints(tracker);
 
 	scrollBar = CreateFrame("EventFrame", "ScrollableQuestTrackerScrollBar", barHolder, "MinimalScrollBar");
-	scrollBar:SetPoint("TOPLEFT", viewport, "TOPRIGHT", SCROLLBAR_OFFSET_X - CLIP_RIGHT, 0);
-	scrollBar:SetPoint("BOTTOMLEFT", viewport, "BOTTOMRIGHT", SCROLLBAR_OFFSET_X - CLIP_RIGHT, 0);
+	AnchorScrollBar();
 	scrollBar:SetAlpha(0);
 	scrollBar:Hide();
 	scrollBar:RegisterCallback(ScrollBarMixin.Event.OnScroll, OnScrollBarScroll, ns);
@@ -555,7 +575,7 @@ local function RunLayout()
 
 	canScroll = scrollRange > 0;
 	viewport:EnableMouseWheel(canScroll);
-	scrollBar:SetShown(canScroll and viewHeight >= SCROLLBAR_MIN_VIEW_HEIGHT);
+	scrollBar:SetShown(canScroll and (viewHeight - scrollBarBottomInset) >= SCROLLBAR_MIN_VIEW_HEIGHT);
 	SyncScrollBar(viewHeight, contentHeight);
 	UpdateFader();
 
