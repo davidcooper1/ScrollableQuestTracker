@@ -373,6 +373,33 @@ local function StyleHeaders(skinned)
 	end
 end
 
+local moreArrowOnSkin = nil;
+
+-- The "more below" arrow (Core.lua): grey like the scroll bar arrows, and centred on the bottom
+-- border in the Dark and Masque styles; Blizzard's colours on the list's bottom edge otherwise.
+local function StyleMoreArrow()
+	local holder, arrow = ns.GetMoreArrow();
+	if not holder then
+		return;
+	end
+	local skinned = IsSkinEnabled() and skinFrame ~= nil;
+	arrow:SetDesaturated(skinned);
+	if skinned then
+		arrow:SetVertexColor(ARROW_TINT[1], ARROW_TINT[2], ARROW_TINT[3]);
+	else
+		arrow:SetVertexColor(1, 1, 1);
+	end
+	if moreArrowOnSkin ~= skinned then
+		moreArrowOnSkin = skinned;
+		holder:ClearAllPoints();
+		if skinned then
+			holder:SetPoint("CENTER", skinFrame, "BOTTOM", 0, (BORDER_PIXELS * GetPixel(skinFrame)) / 2);
+		else
+			holder:SetPoint("CENTER", tracker.NineSlice, "BOTTOM", 0, 0);
+		end
+	end
+end
+
 local lastAppliedSkinned = nil;
 
 local function ApplyTrackerSkin()
@@ -418,6 +445,7 @@ local function ApplyTrackerSkin()
 	end
 
 	lastAppliedSkinned = skinned;
+	StyleMoreArrow();
 end
 
 -- Blizzard's Opacity setting re-sets the background panel's alpha; keep it hidden while skinned.
@@ -451,18 +479,22 @@ local function UpdateThumbColor()
 	SetColor(barParts.thumbFill, color);
 end
 
-local function StyleArrow(stepper)
-	if not stepper.Texture then
-		return;
-	end
+local function StyleArrowTexture(texture)
 	local skinned = IsSkinEnabled();
-	stepper.Texture:SetDesaturated(skinned);
+	texture:SetDesaturated(skinned);
 	if skinned then
-		stepper.Texture:SetVertexColor(ARROW_TINT[1], ARROW_TINT[2], ARROW_TINT[3]);
+		texture:SetVertexColor(ARROW_TINT[1], ARROW_TINT[2], ARROW_TINT[3]);
 	else
-		stepper.Texture:SetVertexColor(1, 1, 1);
+		texture:SetVertexColor(1, 1, 1);
 	end
 end
+
+local function StyleArrow(stepper)
+	if stepper.Texture then
+		StyleArrowTexture(stepper.Texture);
+	end
+end
+
 
 local function LayoutBarParts()
 	if not barParts then

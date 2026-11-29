@@ -55,6 +55,12 @@ ns.CLIP_RIGHT = CLIP_RIGHT;
 
 local SCROLLBAR_OFFSET_X = 8;			-- gap between the tracker's right edge and the scroll bar
 local SCROLLBAR_MIN_VIEW_HEIGHT = 60;	-- don't show a bar on tiny viewports (steppers need room)
+
+-- "More below" arrow: a small down-chevron centred on the bottom edge of the list, shown while
+-- there's more to scroll. Drawn above everything, including the Dark/Masque border (+70).
+local MORE_ARROW_ATLAS = "minimal-scrollbar-arrow-bottom";
+local MORE_ARROW_FRAME_LEVEL = 75;
+local MORE_ARROW_ALPHA = 0.85;
 -- The scroll bar ends this far above the bottom of the visible list. Keeps its down arrow clear of
 -- the border's bottom-right corner, including curved Masque frames (whose outer corner is
 -- transparent), for every style.
@@ -80,6 +86,7 @@ local lastTargetHeight = nil;
 local scrollRange = 0;
 local canScroll = false;
 local syncingBar = false;
+local moreHolder, moreArrow;
 local fadeTarget = 0;
 local idleTime = 0;
 local reparentedModules = {};
@@ -374,6 +381,14 @@ local function OnViewportMouseWheel(_self, delta)
 	ns.RevealScrollBar();
 end
 
+-- Shows the "more below" arrow while the list isn't scrolled to the bottom.
+function ns.UpdateMoreArrow()
+	if not moreHolder then
+		return;
+	end
+	moreHolder:SetShown(active and canScroll and (scrollRange - viewport:GetVerticalScroll()) > 0.5);
+end
+
 -- ***********************************************************************************************
 -- Frames
 -- ***********************************************************************************************
@@ -420,9 +435,27 @@ local function CreateFrames()
 	fader:Hide();
 	fader:SetScript("OnUpdate", OnFaderUpdate);
 
+	-- "More below" arrow. Not mouse-enabled, so it never blocks clicks on the quests under it.
+	-- Skin.lua re-anchors it onto the border in the Dark and Masque styles.
+	moreHolder = CreateFrame("Frame", nil, tracker);
+	moreHolder:SetFrameLevel(tracker:GetFrameLevel() + MORE_ARROW_FRAME_LEVEL);
+	moreHolder:SetSize(1, 1);
+	moreHolder:SetPoint("CENTER", tracker.NineSlice, "BOTTOM", 0, 0);
+	moreHolder:Hide();
+	moreArrow = moreHolder:CreateTexture(nil, "OVERLAY");
+	moreArrow:SetAtlas(MORE_ARROW_ATLAS, true);
+	moreArrow:SetPoint("CENTER");
+	moreArrow:SetAlpha(MORE_ARROW_ALPHA);
+	viewport:HookScript("OnVerticalScroll", ns.UpdateMoreArrow);
+
 	if ns.SkinScrollBar then
 		ns.SkinScrollBar(scrollBar);
 	end
+end
+
+-- The arrow's holder frame and texture, for Skin.lua.
+function ns.GetMoreArrow()
+	return moreHolder, moreArrow;
 end
 
 local function ReparentModules(parent)
@@ -473,6 +506,7 @@ local function Deactivate()
 	viewport:Hide();
 	scrollBar:Hide();
 	fader:Hide();
+	moreHolder:Hide();
 
 	tracker:SetClampRectInsets(0, 0, 0, 0);
 
@@ -555,6 +589,7 @@ local function RunLayout()
 	scrollBar:SetShown(canScroll and (viewHeight - SCROLLBAR_BOTTOM_INSET) >= SCROLLBAR_MIN_VIEW_HEIGHT);
 	SyncScrollBar(viewHeight, contentHeight);
 	UpdateFader();
+	ns.UpdateMoreArrow();
 
 	if not editMode then
 		EnsureTopAnchor();
