@@ -1,11 +1,11 @@
-# Scrollable Quest Tracker (v0.4.0)
+# Scrollable Quest Tracker (v0.4.1)
 
 Adds a **Max Height** setting and a **scrollable** tracked-quest list to the default Objective Tracker. All settings live in Edit Mode, on the Objective Tracker's own settings panel.
 
 ## Install
 
-1. Copy the `ScrollableQuestTracker` folder into `World of Warcraft\<game folder>\Interface\AddOns\`.
-2. In-game, run `/dump select(4, GetBuildInfo())`. If the number isn't `16001`, put it on the `## Interface:` line in `ScrollableQuestTracker.toc` (or tick "Load out of date AddOns").
+1. Copy the `ScrollableQuestTracker` folder into `World of Warcraft\<game folder>\Interface\AddOns\`, where the game folder is `_forever_` for WoW Forever or `_retail_` for retail.
+2. The `.toc` lists Interface `16001` (WoW Forever 1.60.x) and `120105` (retail 12.1.5). If the game reports the addon as out of date after a patch, run `/dump select(4, GetBuildInfo())` and add that number to the `## Interface:` line (or tick "Load out of date AddOns").
 3. `/reload`
 
 ## Using it
