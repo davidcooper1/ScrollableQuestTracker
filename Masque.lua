@@ -82,9 +82,58 @@ local function IsUsableLayer(layer)
 	return type(layer) == "table" and not layer.Hide and (layer.Texture or layer.Atlas) ~= nil;
 end
 
+-- Resolves a layer's texture (or atlas) to a file and texture coordinates.
+local function ResolveTexture(layer)
+	if layer.Atlas then
+		local info = C_Texture and C_Texture.GetAtlasInfo(layer.Atlas);
+		if not info then
+			return nil;
+		end
+		return info.file or info.filename, info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord;
+	end
+
+	local coords = layer.TexCoords;
+	return layer.Texture,
+		(coords and coords[1]) or 0, (coords and coords[2]) or 1,
+		(coords and coords[3]) or 0, (coords and coords[4]) or 1;
+end
+
+-- The skin's icon shape (its Mask), used to shape the background under a curved border.
+-- Masks are white shapes on transparent; drawn as a tinted texture they give a filled shape.
+local function GetMask(skin)
+	local mask = skin.Mask;
+	if type(mask) == "string" then
+		mask = { Texture = mask };
+	end
+	if not IsUsableLayer(mask) then
+		return nil;
+	end
+
+	local file, left, right, top, bottom = ResolveTexture(mask);
+	if not file then
+		return nil;
+	end
+
+	local width = mask.Width or BUTTON_SIZE;
+	local height = mask.Height or BUTTON_SIZE;
+	return {
+		file = file,
+		left = left, right = right, top = top, bottom = bottom,
+		width = width, height = height,
+		-- A mask smaller than the button sits inside the button's edges by half the difference.
+		overhangX = (width - BUTTON_SIZE) / 2,
+		overhangY = (height - BUTTON_SIZE) / 2,
+		offsetX = mask.OffsetX or 0,
+		offsetY = mask.OffsetY or 0,
+	};
+end
+
 -- Returns a description of the border to draw, or nil if the Masque style can't be shown (Masque
 -- missing, the group disabled in Masque, or a skin with no frame layer):
---   { file, left, right, top, bottom, width, height, overhangX, overhangY, r, g, b, a, blendMode }
+--   { file, left, right, top, bottom, width, height, overhangX, overhangY, offsetX, offsetY,
+--     r, g, b, a, blendMode, mask }
+-- offsetX/offsetY are the skin's own offset for the frame (some skins' art isn't centred, e.g.
+-- Blizzard Modern). mask is the skin's icon shape (see GetMask), or nil for no mask.
 function ns.GetMasqueBorder()
 	local masque = GetMasque();
 	if not (masque and group and group.db) or group.db.Disabled then
@@ -110,23 +159,7 @@ function ns.GetMasqueBorder()
 		return nil;
 	end
 
-	local file, left, right, top, bottom;
-	if layer.Atlas then
-		local info = C_Texture and C_Texture.GetAtlasInfo(layer.Atlas);
-		if not info then
-			return nil;
-		end
-		file = info.file or info.filename;
-		left, right = info.leftTexCoord, info.rightTexCoord;
-		top, bottom = info.topTexCoord, info.bottomTexCoord;
-	else
-		file = layer.Texture;
-		local coords = layer.TexCoords;
-		left = (coords and coords[1]) or 0;
-		right = (coords and coords[2]) or 1;
-		top = (coords and coords[3]) or 0;
-		bottom = (coords and coords[4]) or 1;
-	end
+	local file, left, right, top, bottom = ResolveTexture(layer);
 	if not file then
 		return nil;
 	end
@@ -148,7 +181,10 @@ function ns.GetMasqueBorder()
 		width = width, height = height,
 		overhangX = (width - BUTTON_SIZE) / 2,
 		overhangY = (height - BUTTON_SIZE) / 2,
+		offsetX = layer.OffsetX or 0,
+		offsetY = layer.OffsetY or 0,
 		r = r or 1, g = g or 1, b = b or 1, a = a or 1,
 		blendMode = layer.BlendMode or "BLEND",
+		mask = GetMask(skin),
 	};
 end

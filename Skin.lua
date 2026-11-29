@@ -159,60 +159,71 @@ end
 -- and placed around the skin box. Corners are the outer ns.MASQUE_CORNER_FRACTION of the texture,
 -- drawn at the size they'd have on a button, so the frame keeps its button thickness.
 
-local MASQUE_PIECES = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" };
+local MASQUE_PIECES = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "CENTER", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" };
 
-local function CreateMasquePieces()
-	masquePieces = {};
+-- Content can draw up to this far right of the tracker without a Masque border: the visible list
+-- is clipped at Core's CLIP_RIGHT, and the scroll bar and its arrows sit just past that.
+local MASQUE_CONTENT_CLEARANCE = 1;	-- gap between the furthest content and a corner's inner edge
+
+local masqueBackground;				-- nine pieces of the skin's mask, the shaped background
+local masqueRightEdge = RIGHT_EDGE;	-- current right edge of the skin box (see GetMasqueRightEdge)
+local masqueFadeInsetX = 0;			-- keeps the bottom fade out of the corner columns
+
+local function CreatePieces(parent, layer, subLevel, withCenter)
+	local pieces = {};
 	for _, name in ipairs(MASQUE_PIECES) do
-		local texture = borderFrame:CreateTexture(nil, "BORDER", nil, 5);
-		texture:SetSnapToPixelGrid(false);
-		texture:SetTexelSnappingBias(0);
-		texture:Hide();
-		masquePieces[name] = texture;
+		if withCenter or name ~= "CENTER" then
+			local texture = parent:CreateTexture(nil, layer, nil, subLevel);
+			texture:SetSnapToPixelGrid(false);
+			texture:SetTexelSnappingBias(0);
+			texture:Hide();
+			pieces[name] = texture;
+		end
 	end
+	return pieces;
 end
 
-local function HideMasqueBorder()
-	if masquePieces then
-		for _, texture in pairs(masquePieces) do
+local function HidePieces(pieces)
+	if pieces then
+		for _, texture in pairs(pieces) do
 			texture:Hide();
 		end
 	end
 end
 
-local function ShowMasqueBorder(border)
-	if not masquePieces then
-		CreateMasquePieces();
-	end
-
+-- Draws `info` (a Masque layer: file, coords, width/height, overhang, offset) as a nine-slice
+-- around `box`. Corners are the outer ns.MASQUE_CORNER_FRACTION of the texture, at the size they'd
+-- have on a button; edges (and the centre, if present) stretch between them.
+local function LayoutPieces(pieces, box, info, r, g, b, a, blendMode)
 	local f = ns.MASQUE_CORNER_FRACTION;
-	local l, r, t, b = border.left, border.right, border.top, border.bottom;
-	local x1, x2 = l + (r - l) * f, r - (r - l) * f;
-	local y1, y2 = t + (b - t) * f, b - (b - t) * f;
-	local cornerW, cornerH = border.width * f, border.height * f;
-	local ox, oy = border.overhangX, border.overhangY;
-	local p = masquePieces;
+	local l, rr, t, bb = info.left, info.right, info.top, info.bottom;
+	local x1, x2 = l + (rr - l) * f, rr - (rr - l) * f;
+	local y1, y2 = t + (bb - t) * f, bb - (bb - t) * f;
+	local cornerW, cornerH = info.width * f, info.height * f;
+	local ox, oy = info.overhangX, info.overhangY;
+	local dx, dy = info.offsetX or 0, info.offsetY or 0;
+	local p = pieces;
 
 	for _, texture in pairs(p) do
-		texture:SetTexture(border.file);
-		texture:SetVertexColor(border.r, border.g, border.b, border.a);
-		texture:SetBlendMode(border.blendMode);
+		texture:SetTexture(info.file);
+		texture:SetVertexColor(r, g, b, a);
+		texture:SetBlendMode(blendMode or "BLEND");
 		texture:ClearAllPoints();
 		texture:Show();
 	end
 
-	-- Corners: fixed size, hanging over the box edges by the skin's own overhang.
-	p.TOPLEFT:SetPoint("TOPLEFT", skinFrame, "TOPLEFT", -ox, oy);
-	p.TOPRIGHT:SetPoint("TOPRIGHT", skinFrame, "TOPRIGHT", ox, oy);
-	p.BOTTOMLEFT:SetPoint("BOTTOMLEFT", skinFrame, "BOTTOMLEFT", -ox, -oy);
-	p.BOTTOMRIGHT:SetPoint("BOTTOMRIGHT", skinFrame, "BOTTOMRIGHT", ox, -oy);
+	-- Corners: fixed size, hanging over the box edges by the layer's overhang, plus its offset.
+	p.TOPLEFT:SetPoint("TOPLEFT", box, "TOPLEFT", -ox + dx, oy + dy);
+	p.TOPRIGHT:SetPoint("TOPRIGHT", box, "TOPRIGHT", ox + dx, oy + dy);
+	p.BOTTOMLEFT:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", -ox + dx, -oy + dy);
+	p.BOTTOMRIGHT:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", ox + dx, -oy + dy);
 	for _, name in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }) do
 		p[name]:SetSize(cornerW, cornerH);
 	end
 	p.TOPLEFT:SetTexCoord(l, x1, t, y1);
-	p.TOPRIGHT:SetTexCoord(x2, r, t, y1);
-	p.BOTTOMLEFT:SetTexCoord(l, x1, y2, b);
-	p.BOTTOMRIGHT:SetTexCoord(x2, r, y2, b);
+	p.TOPRIGHT:SetTexCoord(x2, rr, t, y1);
+	p.BOTTOMLEFT:SetTexCoord(l, x1, y2, bb);
+	p.BOTTOMRIGHT:SetTexCoord(x2, rr, y2, bb);
 
 	-- Edges: stretched between the corners.
 	p.TOP:SetPoint("TOPLEFT", p.TOPLEFT, "TOPRIGHT");
@@ -221,7 +232,7 @@ local function ShowMasqueBorder(border)
 
 	p.BOTTOM:SetPoint("TOPLEFT", p.BOTTOMLEFT, "TOPRIGHT");
 	p.BOTTOM:SetPoint("BOTTOMRIGHT", p.BOTTOMRIGHT, "BOTTOMLEFT");
-	p.BOTTOM:SetTexCoord(x1, x2, y2, b);
+	p.BOTTOM:SetTexCoord(x1, x2, y2, bb);
 
 	p.LEFT:SetPoint("TOPLEFT", p.TOPLEFT, "BOTTOMLEFT");
 	p.LEFT:SetPoint("BOTTOMRIGHT", p.BOTTOMLEFT, "TOPRIGHT");
@@ -229,7 +240,90 @@ local function ShowMasqueBorder(border)
 
 	p.RIGHT:SetPoint("TOPLEFT", p.TOPRIGHT, "BOTTOMLEFT");
 	p.RIGHT:SetPoint("BOTTOMRIGHT", p.BOTTOMRIGHT, "TOPRIGHT");
-	p.RIGHT:SetTexCoord(x2, r, y1, y2);
+	p.RIGHT:SetTexCoord(x2, rr, y1, y2);
+
+	if p.CENTER then
+		p.CENTER:SetPoint("TOPLEFT", p.TOPLEFT, "BOTTOMRIGHT");
+		p.CENTER:SetPoint("BOTTOMRIGHT", p.BOTTOMRIGHT, "TOPLEFT");
+		p.CENTER:SetTexCoord(x1, x2, y1, y2);
+	end
+end
+
+local function HideMasqueBorder()
+	HidePieces(masquePieces);
+	HidePieces(masqueBackground);
+end
+
+-- How far right of the tracker the furthest thing drawn on the right can reach: the clipped
+-- quest list, the scroll bar and its arrows, and the header art (which is wider than the tracker).
+local function GetRightContentExtent()
+	local trackerRight = tracker:GetRight();
+	local extent = ns.CLIP_RIGHT or 20;
+	if not trackerRight then
+		return extent;
+	end
+
+	-- Measured whether or not each region is currently showing, so the border doesn't move when
+	-- the scroll bar appears or fades.
+	local function Consider(region)
+		local right = region and region:GetRight();
+		if right then
+			extent = math.max(extent, right - trackerRight);
+		end
+	end
+
+	Consider(tracker.Header and tracker.Header.Background);
+	if skinnedBar then
+		Consider(skinnedBar);
+		for _, stepper in ipairs({ skinnedBar.Back, skinnedBar.Forward }) do
+			Consider(stepper);
+			Consider(stepper and stepper.Texture);	-- arrow art can be wider than its button
+		end
+	end
+	return extent;
+end
+
+-- With a curved Masque frame, the corners' outer areas are transparent, so whatever sits under
+-- them shows through. Move the box's right edge out until the right-hand corners start past the
+-- furthest content, so nothing (scroll bar arrows, header art, quest text) is under them.
+local function GetMasqueRightEdge(border)
+	local cornerInnerFromEdge = (border.width * ns.MASQUE_CORNER_FRACTION) - border.overhangX - (border.offsetX or 0);
+	local needed = GetRightContentExtent() + MASQUE_CONTENT_CLEARANCE + cornerInnerFromEdge;
+	return math.max(RIGHT_EDGE, needed);
+end
+
+local function SetSkinRightEdge(rightEdge)
+	if math.abs(rightEdge - masqueRightEdge) < 0.01 then
+		return;
+	end
+	masqueRightEdge = rightEdge;
+	skinFrame:SetPoint("TOPRIGHT", tracker, "TOPRIGHT", rightEdge, PAD_TOP);
+end
+
+local function ShowMasqueBorder(border)
+	if not masquePieces then
+		masquePieces = CreatePieces(borderFrame, "BORDER", 5, false);
+	end
+
+	SetSkinRightEdge(GetMasqueRightEdge(border));
+	LayoutPieces(masquePieces, skinFrame, border, border.r, border.g, border.b, border.a, border.blendMode);
+
+	-- Keep the bottom fade out of the corner columns, where curved corners are transparent.
+	masqueFadeInsetX = math.max(0, (border.width * ns.MASQUE_CORNER_FRACTION) - border.overhangX);
+
+	-- Background shaped like the skin's icon (its mask), so it follows rounded corners instead of
+	-- poking out past them. Without a mask, the plain square background is used.
+	local opacity = (GetDB().backgroundOpacity or 60) / 100;
+	if border.mask then
+		if not masqueBackground then
+			masqueBackground = CreatePieces(skinFrame, "BACKGROUND", 1, true);
+		end
+		LayoutPieces(masqueBackground, skinFrame, border.mask, 0, 0, 0, opacity, "BLEND");
+		background:Hide();
+	else
+		HidePieces(masqueBackground);
+		background:Show();
+	end
 end
 
 local function CreateSkinFrame()
@@ -316,6 +410,9 @@ local function ApplyTrackerSkin()
 			ShowMasqueBorder(masqueBorder);
 		else
 			HideMasqueBorder();
+			SetSkinRightEdge(RIGHT_EDGE);
+			masqueFadeInsetX = 0;
+			background:Show();
 			ShowRings(true);
 		end
 		if usingMasqueBorder ~= (masqueBorder ~= nil) then
@@ -486,6 +583,7 @@ local FADE_FRAME_LEVEL = 60;		-- above the scroll bar (+50), below the border (+
 
 local fadeViewport;
 local fadeFrame, fadeTall, fadeMid, fadeShort;
+local appliedFadeInsetX = 0;
 
 local function SetBottomGradient(texture, alpha)
 	texture:SetGradient("VERTICAL", CreateColor(0, 0, 0, alpha), CreateColor(0, 0, 0, 0));
@@ -558,6 +656,14 @@ function ns.UpdateScrollFade()
 	local underBorder = (BORDER_PIXELS * GetPixel(skinFrame)) + PAD_BOTTOM;
 	local height = math.min(FADE_TALL_HEIGHT, viewport:GetHeight() * FADE_MAX_VIEW_FRACTION) + underBorder;
 	local scale = height / FADE_TALL_HEIGHT;
+	-- With a Masque border, stay out of the corner columns (see ShowMasqueBorder).
+	if appliedFadeInsetX ~= masqueFadeInsetX then
+		appliedFadeInsetX = masqueFadeInsetX;
+		fadeFrame:ClearAllPoints();
+		fadeFrame:SetPoint("BOTTOMLEFT", skinFrame, "BOTTOMLEFT", appliedFadeInsetX, 0);
+		fadeFrame:SetPoint("BOTTOMRIGHT", skinFrame, "BOTTOMRIGHT", -appliedFadeInsetX, 0);
+	end
+
 	fadeFrame:SetHeight(height);
 	fadeTall:SetHeight(height);
 	fadeMid:SetHeight(FADE_MID_HEIGHT * scale);
