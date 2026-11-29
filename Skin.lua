@@ -187,17 +187,38 @@ local function HidePieces(pieces)
 	end
 end
 
+-- Offset from a box edge at `edge` (screen units) to the nearest whole screen pixel to
+-- `edge + offset`. Masque frames are thin (Caith's is 4 pixels: dark, grey, grey, dark), and
+-- drawn between pixels they blur, so one side's grey shrinks to a single pixel and its outer
+-- line fades, which looks cut off.
+local function PixelOffset(edge, offset, px)
+	if not edge then
+		return offset;
+	end
+	return (math.floor((edge + offset) / px + 0.5) * px) - edge;
+end
+
+local function RoundToPixel(value, px)
+	return math.max(px, math.floor(value / px + 0.5) * px);
+end
+
 -- Draws `info` (a Masque layer: file, coords, width/height, overhang, corner fractions, offset) as
 -- a nine-slice around `box`. Corners are the outer cornerFractionX/Y of the texture, at the size
--- they'd have on a button; edges (and the centre, if present) stretch between them.
+-- they'd have on a button; edges (and the centre, if present) stretch between them. Every piece
+-- edge lands on a whole screen pixel, so the frame stays sharp on all four sides.
 local function LayoutPieces(pieces, box, info, r, g, b, a, blendMode)
 	local fx, fy = info.cornerFractionX, info.cornerFractionY;
 	local l, rr, t, bb = info.left, info.right, info.top, info.bottom;
 	local x1, x2 = l + (rr - l) * fx, rr - (rr - l) * fx;
 	local y1, y2 = t + (bb - t) * fy, bb - (bb - t) * fy;
-	local cornerW, cornerH = info.width * fx, info.height * fy;
 	local ox, oy = info.overhangX, info.overhangY;
 	local dx, dy = info.offsetX or 0, info.offsetY or 0;
+	local px = GetPixel(box);
+	local cornerW, cornerH = RoundToPixel(info.width * fx, px), RoundToPixel(info.height * fy, px);
+	local leftX = PixelOffset(box:GetLeft(), -ox + dx, px);
+	local rightX = PixelOffset(box:GetRight(), ox + dx, px);
+	local topY = PixelOffset(box:GetTop(), oy + dy, px);
+	local bottomY = PixelOffset(box:GetBottom(), -oy + dy, px);
 	local p = pieces;
 
 	for _, texture in pairs(p) do
@@ -209,10 +230,10 @@ local function LayoutPieces(pieces, box, info, r, g, b, a, blendMode)
 	end
 
 	-- Corners: fixed size, hanging over the box edges by the layer's overhang, plus its offset.
-	p.TOPLEFT:SetPoint("TOPLEFT", box, "TOPLEFT", -ox + dx, oy + dy);
-	p.TOPRIGHT:SetPoint("TOPRIGHT", box, "TOPRIGHT", ox + dx, oy + dy);
-	p.BOTTOMLEFT:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", -ox + dx, -oy + dy);
-	p.BOTTOMRIGHT:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", ox + dx, -oy + dy);
+	p.TOPLEFT:SetPoint("TOPLEFT", box, "TOPLEFT", leftX, topY);
+	p.TOPRIGHT:SetPoint("TOPRIGHT", box, "TOPRIGHT", rightX, topY);
+	p.BOTTOMLEFT:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", leftX, bottomY);
+	p.BOTTOMRIGHT:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", rightX, bottomY);
 	for _, name in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }) do
 		p[name]:SetSize(cornerW, cornerH);
 	end
@@ -245,15 +266,39 @@ local function LayoutPieces(pieces, box, info, r, g, b, a, blendMode)
 	end
 end
 
+-- Pixel alignment depends on where the tracker is, so redo it whenever it moves or resizes.
+local shownMasqueBorder;
+local watchedLeft, watchedRight, watchedTop, watchedBottom;
+local ShowMasqueBorder;
+
+local function WatchMasquePosition()
+	local left, right, top, bottom = skinFrame:GetLeft(), skinFrame:GetRight(), skinFrame:GetTop(), skinFrame:GetBottom();
+	if left ~= watchedLeft or right ~= watchedRight or top ~= watchedTop or bottom ~= watchedBottom then
+		watchedLeft, watchedRight, watchedTop, watchedBottom = left, right, top, bottom;
+		if shownMasqueBorder then
+			ShowMasqueBorder(shownMasqueBorder);
+		end
+	end
+end
+
 local function HideMasqueBorder()
 	HidePieces(masquePieces);
 	HidePieces(masqueBackground);
+	shownMasqueBorder = nil;
+	if borderFrame then
+		borderFrame:SetScript("OnUpdate", nil);
+	end
 end
 
-local function ShowMasqueBorder(border)
+function ShowMasqueBorder(border)
 	if not masquePieces then
 		masquePieces = CreatePieces(borderFrame, "BORDER", 5, false);
 	end
+	if not shownMasqueBorder then
+		borderFrame:SetScript("OnUpdate", WatchMasquePosition);
+	end
+	shownMasqueBorder = border;
+	watchedLeft, watchedRight, watchedTop, watchedBottom = skinFrame:GetLeft(), skinFrame:GetRight(), skinFrame:GetTop(), skinFrame:GetBottom();
 
 	LayoutPieces(masquePieces, skinFrame, border, border.r, border.g, border.b, border.a, border.blendMode);
 
