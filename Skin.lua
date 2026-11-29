@@ -167,6 +167,7 @@ local MASQUE_CONTENT_CLEARANCE = 1;	-- gap between the furthest content and a co
 
 local masqueBackground;				-- nine pieces of the skin's mask, the shaped background
 local masqueRightEdge = RIGHT_EDGE;	-- current right edge of the skin box (see GetMasqueRightEdge)
+local masqueTopEdge = PAD_TOP;		-- current top edge of the skin box (see GetMasqueTopEdge)
 local masqueFadeInsetX = 0;			-- keeps the bottom fade out of the corner columns
 
 local function CreatePieces(parent, layer, subLevel, withCenter)
@@ -285,19 +286,53 @@ end
 
 -- With a curved Masque frame, the corners' outer areas are transparent, so whatever sits under
 -- them shows through. Move the box's right edge out until the right-hand corners start past the
--- furthest content, so nothing (scroll bar arrows, header art, quest text) is under them.
+-- furthest content, so nothing (scroll bar arrows, header art, quest text) is under them. The top
+-- edge gets the same treatment (GetMasqueTopEdge); the left and bottom already have room.
 local function GetMasqueRightEdge(border)
 	local cornerInnerFromEdge = (border.width * ns.MASQUE_CORNER_FRACTION) - border.overhangX - (border.offsetX or 0);
 	local needed = GetRightContentExtent() + MASQUE_CONTENT_CLEARANCE + cornerInnerFromEdge;
 	return math.max(RIGHT_EDGE, needed);
 end
 
-local function SetSkinRightEdge(rightEdge)
-	if math.abs(rightEdge - masqueRightEdge) < 0.01 then
+-- How far above the tracker's top the highest thing at the top of the tracker reaches: the header
+-- and its art (which can be taller than the header). Anything else at the top of the tracker (such
+-- as WoW Forever's top-padding providers, which sit above the header) is within the tracker's top.
+local function GetTopContentExtent()
+	local trackerTop = tracker:GetTop();
+	local extent = 0;
+	if not trackerTop then
+		return extent;
+	end
+
+	local function Consider(region)
+		local top = region and region:GetTop();
+		if top then
+			extent = math.max(extent, top - trackerTop);
+		end
+	end
+
+	local header = tracker.Header;
+	Consider(header);
+	Consider(header and header.Background);
+	Consider(header and header.MinimizeButton);
+	return extent;
+end
+
+-- Same idea as the right edge, for the top: move the box's top up until the top corners end above
+-- everything at the top of the tracker, so they only ever overlap empty space.
+local function GetMasqueTopEdge(border)
+	local cornerInnerFromEdge = (border.height * ns.MASQUE_CORNER_FRACTION) - border.overhangY - (border.offsetY or 0);
+	local needed = GetTopContentExtent() + MASQUE_CONTENT_CLEARANCE + cornerInnerFromEdge;
+	return math.max(PAD_TOP, needed);
+end
+
+local function SetSkinEdges(rightEdge, topEdge)
+	if math.abs(rightEdge - masqueRightEdge) < 0.01 and math.abs(topEdge - masqueTopEdge) < 0.01 then
 		return;
 	end
-	masqueRightEdge = rightEdge;
-	skinFrame:SetPoint("TOPRIGHT", tracker, "TOPRIGHT", rightEdge, PAD_TOP);
+	masqueRightEdge, masqueTopEdge = rightEdge, topEdge;
+	skinFrame:SetPoint("TOPLEFT", tracker.NineSlice, "TOPLEFT", -PAD_LEFT, topEdge);
+	skinFrame:SetPoint("TOPRIGHT", tracker, "TOPRIGHT", rightEdge, topEdge);
 end
 
 local function ShowMasqueBorder(border)
@@ -305,7 +340,7 @@ local function ShowMasqueBorder(border)
 		masquePieces = CreatePieces(borderFrame, "BORDER", 5, false);
 	end
 
-	SetSkinRightEdge(GetMasqueRightEdge(border));
+	SetSkinEdges(GetMasqueRightEdge(border), GetMasqueTopEdge(border));
 	LayoutPieces(masquePieces, skinFrame, border, border.r, border.g, border.b, border.a, border.blendMode);
 
 	-- Keep the bottom fade out of the corner columns, where curved corners are transparent.
@@ -410,7 +445,7 @@ local function ApplyTrackerSkin()
 			ShowMasqueBorder(masqueBorder);
 		else
 			HideMasqueBorder();
-			SetSkinRightEdge(RIGHT_EDGE);
+			SetSkinEdges(RIGHT_EDGE, PAD_TOP);
 			masqueFadeInsetX = 0;
 			background:Show();
 			ShowRings(true);
