@@ -39,6 +39,17 @@ When everything fits, the tracker looks and acts exactly like the default one. T
 - The scroll bar is Blizzard's `MinimalScrollBar` template. `Skin.lua` restyles it, and draws the tracker border and background, using flat colour textures, so no art files are shipped. The border is sized in physical pixels, so it stays crisp at any UI scale.
 - **Taint:** quest item buttons in the tracker call a protected function, so the addon never replaces or calls Blizzard's tracker or Edit Mode Lua functions and never writes fields onto Blizzard frames. It only uses `hooksecurefunc`, reads values, and calls C widget methods (`SetHeight`, `SetPoint`, `SetParent`, `SetClampRectInsets`, and Edit Mode's saved `SetPointBase` / `ClearAllPointsBase`). If you ever see "blocked from an action" errors that point at this addon, that rule has been broken somewhere.
 
+## Releasing
+
+Work happens on `dev`; `main` only changes when a release is ready.
+
+1. Bump `## Version:` in `ScrollableQuestTracker.toc` on `dev`.
+2. Merge `dev` into `main`.
+3. The **Draft release** workflow (`.github/workflows/draft-release.yml`) runs on every push to `main`. If there's no tag or release for `v<version>` yet, it creates a **draft** release for that commit. The notes list the commits since the previous tag, followed by GitHub's generated notes.
+4. On GitHub, open **Releases**, review or edit the draft, and click **Publish release**. Publishing creates the tag, and CurseForge builds from the tag.
+
+Pushing to `main` without bumping the version doesn't create anything. The workflow can also be run by hand from the Actions tab.
+
 ## Icon
 
 `Media/Icon.tga` (64×64) is the in-game icon in the AddOns list. `Media/Icon.png` (512×512) is the same picture for CurseForge and other listings.

@@ -1,0 +1,102 @@
+# Drafts a GitHub release whenever main changes.
+#
+# - Reads the version from "## Version:" in ScrollableQuestTracker.toc and uses tag "v<version>".
+# - Does nothing if that tag already exists, or if a release (draft or published) for it already
+#   exists. So pushing to main without bumping the version never creates a duplicate.
+# - Otherwise creates a DRAFT release targeting the pushed commit, with notes made of the commits
+#   since the previous tag followed by GitHub's auto-generated notes.
+#
+# A draft release does not create its tag. The tag is created when you click "Publish release" on
+# GitHub, which is also what CurseForge's webhook picks up to build the release.
+
+name: Draft release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: draft-release
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main with full history and tags
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Read version from the .toc file
+        id: version
+        run: |
+          version=$(grep -m1 -E '^## Version:' ScrollableQuestTracker.toc \
+            | sed -E 's/^## Version:[[:space:]]*//' | tr -d '\r' | xargs)
+          if [ -z "$version" ]; then
+            echo "::error file=ScrollableQuestTracker.toc::No '## Version:' line found."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "Version from .toc: $version"
+
+      - name: Check for an existing tag or release
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
+            echo "Tag $TAG already exists, so there's nothing to draft."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+            --jq ".[] | select(.tag_name == \"$TAG\") | .html_url")
+          if [ -n "$existing" ]; then
+            echo "A release for $TAG already exists (likely an unpublished draft): $existing"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: Create draft release
+        if: steps.check.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          previous=$(git describe --tags --abbrev=0 2> /dev/null || true)
+          if [ -n "$previous" ]; then
+            range="$previous..$GITHUB_SHA"
+            heading="Changes since $previous"
+          else
+            range="$GITHUB_SHA"
+            heading="Changes"
+          fi
+
+          {
+            echo "## $heading"
+            echo
+            git log --no-merges --pretty='- %s (%h)' $range
+            echo
+          } > release-notes.md
+          cat release-notes.md
+
+          # --generate-notes appends GitHub's generated notes (contributors, full changelog link).
+          gh release create "$TAG" \
+            --draft \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --notes-file release-notes.md \
+            --generate-notes
+
+          echo "Drafted $TAG. Review it under Releases and click Publish to create the tag." \
+            >> "$GITHUB_STEP_SUMMARY"
