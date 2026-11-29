@@ -50,8 +50,6 @@ ns.MAX_HEIGHT_STEP = 10;
 -- past the tracker's left/right edges, so the clip region is wider than the tracker.
 local CLIP_LEFT = 45;
 local CLIP_RIGHT = 20;
-ns.CLIP_LEFT = CLIP_LEFT;
-ns.CLIP_RIGHT = CLIP_RIGHT;
 
 local SCROLLBAR_OFFSET_X = 8;			-- gap between the tracker's right edge and the scroll bar
 local SCROLLBAR_MIN_VIEW_HEIGHT = 60;	-- don't show a bar on tiny viewports (steppers need room)
@@ -96,11 +94,6 @@ local function IsTrackerInitialized()
 	return tracker and tracker.IsInitialized and tracker:IsInitialized();
 end
 
--- Works in both the default (screen-managed) position and a custom Edit Mode position.
-function ns.IsAvailable()
-	return IsTrackerInitialized();
-end
-
 -- In the default position the tracker lives in RightManagedFrameContainer, which has a fixed height
 -- (screen height minus the minimap and a margin). Blizzard's UpdateHeight() fills the tracker down to
 -- the bottom of that container: containerHeight + offsetY of the tracker's anchor. Same formula here,
@@ -115,7 +108,8 @@ local function GetDefaultPositionSpace()
 end
 
 local function ShouldBeActive()
-	return db and db.enabled and ns.IsAvailable();
+	-- Works in both the default (screen-managed) position and a custom Edit Mode position.
+	return db and db.enabled and IsTrackerInitialized();
 end
 
 -- The Max Height actually in effect: the setting, capped in the default position to the space
@@ -383,7 +377,7 @@ local function CreateFrames()
 		return;
 	end
 
-	viewport = CreateFrame("ScrollFrame", "ScrollableQuestTrackerViewport", tracker);
+	viewport = CreateFrame("ScrollFrame", nil, tracker);
 	viewport:SetSize(1, 1);
 	viewport:EnableMouseWheel(false);
 	viewport:SetScript("OnMouseWheel", OnViewportMouseWheel);
@@ -397,7 +391,7 @@ local function CreateFrames()
 	barHolder:SetFrameLevel(tracker:GetFrameLevel() + 50);
 	barHolder:SetAllPoints(tracker);
 
-	scrollBar = CreateFrame("EventFrame", "ScrollableQuestTrackerScrollBar", barHolder, "MinimalScrollBar");
+	scrollBar = CreateFrame("EventFrame", nil, barHolder, "MinimalScrollBar");
 	scrollBar:SetPoint("TOPLEFT", viewport, "TOPRIGHT", SCROLLBAR_OFFSET_X - CLIP_RIGHT, 0);
 	scrollBar:SetPoint("BOTTOMLEFT", viewport, "BOTTOMRIGHT", SCROLLBAR_OFFSET_X - CLIP_RIGHT, SCROLLBAR_BOTTOM_INSET);
 	scrollBar:SetAlpha(0);
@@ -563,8 +557,6 @@ local function RunLayout()
 	lastTargetHeight = ComputeTargetHeight(topPadding, contentHeight, truncated);
 	ApplyTrackerHeight(lastTargetHeight);
 end
-
-ns.Refresh = RunLayout;
 
 -- ***********************************************************************************************
 -- Hooks

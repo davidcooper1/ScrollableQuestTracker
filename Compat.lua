@@ -28,18 +28,7 @@
 local _, ns = ...;
 
 local _, _, _, tocVersion = GetBuildInfo();
-ns.TOC_VERSION = tocVersion or 0;
-
-ns.IS_RETAIL = ns.TOC_VERSION >= 100000;
-ns.IS_FOREVER = ns.TOC_VERSION >= 16000 and ns.TOC_VERSION < 20000;
-
-if ns.IS_RETAIL then
-	ns.CLIENT_NAME = "Retail";
-elseif ns.IS_FOREVER then
-	ns.CLIENT_NAME = "WoW Forever";
-else
-	ns.CLIENT_NAME = "Unknown";
-end
+ns.IS_RETAIL = (tocVersion or 0) >= 100000;
 
 -- Name of the tracker method that is called at the end of every layout pass (see 1. above).
 -- Falls back to feature detection on clients we haven't seen.
