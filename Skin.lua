@@ -1,14 +1,21 @@
 --[[
-	Scrollable Quest Tracker - Caith-style skin
+	Scrollable Quest Tracker - display styles
 
-	A dark, bevelled, pixel-crisp look in the spirit of the Masque: Caith button skin:
-	  - a charcoal border with a black outer and inner edge and a subtle bevel (lighter
-	    top/left, darker bottom/right) around the whole tracker, scroll bar included;
-	  - a semi-transparent black background (opacity is a setting);
-	  - darker, desaturated header banners;
-	  - a matching flat scroll bar (dark track, charcoal thumb, grey arrows).
+	The "Style" setting picks one of:
+	  - Blizzard: the stock tracker look; this file changes nothing.
+	  - Dark:     a dark, bevelled, pixel-crisp look in the spirit of the Masque: Caith button skin:
+	                - a charcoal border with a black outer and inner edge and a subtle bevel
+	                  (lighter top/left, darker bottom/right) around the whole tracker, scroll bar
+	                  included;
+	                - a semi-transparent black background (opacity is a setting);
+	                - darker, desaturated header banners;
+	                - a matching flat scroll bar (dark track, charcoal thumb, grey arrows);
+	                - a soft fade along the bottom while there's more to scroll.
+	  - Masque:   everything from Dark, except the border is the frame of the skin chosen for this
+	              addon's group in Masque (see Masque.lua). Falls back to the Dark border if Masque
+	              isn't loaded, the group is disabled in Masque, or the skin has no frame.
 
-	Everything is drawn with flat colour textures, so no art files are shipped.
+	The Dark border and background are drawn with flat colour textures, so no art files are shipped.
 
 	Taint: same rules as Core.lua. The skin is our own frame; Blizzard's regions are only touched
 	through C widget methods (SetAlpha, SetVertexColor, SetDesaturated), and Blizzard functions are
@@ -49,6 +56,8 @@ local skinFrame, borderFrame, background;
 local BORDER_FRAME_LEVEL = 70;
 local DOWN_ARROW_FRAME_LEVEL = 65;
 local rings = {};
+local masquePieces;
+local usingMasqueBorder = false;
 local skinnedBar;
 local barParts;
 
@@ -56,9 +65,14 @@ local function GetDB()
 	return ns.db;
 end
 
-local function IsSkinEnabled()
+-- The saved style. Anything other than Blizzard turns the skin on.
+local function GetStyle()
 	local db = GetDB();
-	return db and db.skinEnabled;
+	return (db and db.skinStyle) or ns.STYLE_DARK;
+end
+
+local function IsSkinEnabled()
+	return GetStyle() ~= ns.STYLE_BLIZZARD;
 end
 
 local function GetPixel(frame)
@@ -121,9 +135,101 @@ local function LayoutBorder()
 	LayoutEdgeSet(rings.dark, skinFrame, 3, 1, px);
 	LayoutEdgeSet(rings.inner, skinFrame, 4, 1, px);
 
+	-- Inside the Dark border; with a Masque border, fill nearly to the edge so there's no gap
+	-- between the background and a thinner Masque frame.
+	local inset = (usingMasqueBorder and 1 or BORDER_PIXELS) * px;
 	background:ClearAllPoints();
-	background:SetPoint("TOPLEFT", skinFrame, "TOPLEFT", BORDER_PIXELS * px, -BORDER_PIXELS * px);
-	background:SetPoint("BOTTOMRIGHT", skinFrame, "BOTTOMRIGHT", -BORDER_PIXELS * px, BORDER_PIXELS * px);
+	background:SetPoint("TOPLEFT", skinFrame, "TOPLEFT", inset, -inset);
+	background:SetPoint("BOTTOMRIGHT", skinFrame, "BOTTOMRIGHT", -inset, inset);
+end
+
+-- Shows or hides the Dark border rings (respecting which sides each ring draws).
+local function ShowRings(shown)
+	for _, set in pairs(rings) do
+		for side, drawsSide in pairs(set.sides) do
+			set[side]:SetShown(shown and drawsSide);
+		end
+	end
+end
+
+-- ***********************************************************************************************
+-- Masque border
+-- ***********************************************************************************************
+-- The Masque skin's button frame, cut into four corners and four stretchable edges (no centre)
+-- and placed around the skin box. Corners are the outer ns.MASQUE_CORNER_FRACTION of the texture,
+-- drawn at the size they'd have on a button, so the frame keeps its button thickness.
+
+local MASQUE_PIECES = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" };
+
+local function CreateMasquePieces()
+	masquePieces = {};
+	for _, name in ipairs(MASQUE_PIECES) do
+		local texture = borderFrame:CreateTexture(nil, "BORDER", nil, 5);
+		texture:SetSnapToPixelGrid(false);
+		texture:SetTexelSnappingBias(0);
+		texture:Hide();
+		masquePieces[name] = texture;
+	end
+end
+
+local function HideMasqueBorder()
+	if masquePieces then
+		for _, texture in pairs(masquePieces) do
+			texture:Hide();
+		end
+	end
+end
+
+local function ShowMasqueBorder(border)
+	if not masquePieces then
+		CreateMasquePieces();
+	end
+
+	local f = ns.MASQUE_CORNER_FRACTION;
+	local l, r, t, b = border.left, border.right, border.top, border.bottom;
+	local x1, x2 = l + (r - l) * f, r - (r - l) * f;
+	local y1, y2 = t + (b - t) * f, b - (b - t) * f;
+	local cornerW, cornerH = border.width * f, border.height * f;
+	local ox, oy = border.overhangX, border.overhangY;
+	local p = masquePieces;
+
+	for _, texture in pairs(p) do
+		texture:SetTexture(border.file);
+		texture:SetVertexColor(border.r, border.g, border.b, border.a);
+		texture:SetBlendMode(border.blendMode);
+		texture:ClearAllPoints();
+		texture:Show();
+	end
+
+	-- Corners: fixed size, hanging over the box edges by the skin's own overhang.
+	p.TOPLEFT:SetPoint("TOPLEFT", skinFrame, "TOPLEFT", -ox, oy);
+	p.TOPRIGHT:SetPoint("TOPRIGHT", skinFrame, "TOPRIGHT", ox, oy);
+	p.BOTTOMLEFT:SetPoint("BOTTOMLEFT", skinFrame, "BOTTOMLEFT", -ox, -oy);
+	p.BOTTOMRIGHT:SetPoint("BOTTOMRIGHT", skinFrame, "BOTTOMRIGHT", ox, -oy);
+	for _, name in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }) do
+		p[name]:SetSize(cornerW, cornerH);
+	end
+	p.TOPLEFT:SetTexCoord(l, x1, t, y1);
+	p.TOPRIGHT:SetTexCoord(x2, r, t, y1);
+	p.BOTTOMLEFT:SetTexCoord(l, x1, y2, b);
+	p.BOTTOMRIGHT:SetTexCoord(x2, r, y2, b);
+
+	-- Edges: stretched between the corners.
+	p.TOP:SetPoint("TOPLEFT", p.TOPLEFT, "TOPRIGHT");
+	p.TOP:SetPoint("BOTTOMRIGHT", p.TOPRIGHT, "BOTTOMLEFT");
+	p.TOP:SetTexCoord(x1, x2, t, y1);
+
+	p.BOTTOM:SetPoint("TOPLEFT", p.BOTTOMLEFT, "TOPRIGHT");
+	p.BOTTOM:SetPoint("BOTTOMRIGHT", p.BOTTOMRIGHT, "BOTTOMLEFT");
+	p.BOTTOM:SetTexCoord(x1, x2, y2, b);
+
+	p.LEFT:SetPoint("TOPLEFT", p.TOPLEFT, "BOTTOMLEFT");
+	p.LEFT:SetPoint("BOTTOMRIGHT", p.BOTTOMLEFT, "TOPRIGHT");
+	p.LEFT:SetTexCoord(l, x1, y1, y2);
+
+	p.RIGHT:SetPoint("TOPLEFT", p.TOPRIGHT, "BOTTOMLEFT");
+	p.RIGHT:SetPoint("BOTTOMRIGHT", p.BOTTOMRIGHT, "TOPRIGHT");
+	p.RIGHT:SetTexCoord(x2, r, y1, y2);
 end
 
 local function CreateSkinFrame()
@@ -199,6 +305,24 @@ local function ApplyTrackerSkin()
 
 	if skinned then
 		skinFrame:Show();
+
+		-- Border: Masque's if that style is chosen and Masque can provide one, else the Dark rings.
+		local masqueBorder = nil;
+		if GetStyle() == ns.STYLE_MASQUE and ns.GetMasqueBorder then
+			masqueBorder = ns.GetMasqueBorder();
+		end
+		if masqueBorder then
+			ShowRings(false);
+			ShowMasqueBorder(masqueBorder);
+		else
+			HideMasqueBorder();
+			ShowRings(true);
+		end
+		if usingMasqueBorder ~= (masqueBorder ~= nil) then
+			usingMasqueBorder = (masqueBorder ~= nil);
+			LayoutBorder();
+		end
+
 		background:SetAlpha((GetDB().backgroundOpacity or 60) / 100);
 		tracker.NineSlice:SetAlpha(0);
 		StyleHeaders(true);
@@ -455,6 +579,21 @@ end
 
 function ns.InitSkin(trackerFrame)
 	tracker = trackerFrame;
+
+	-- Masque (optional): create our group, and redraw when its skin is changed in Masque.
+	if ns.InitMasque then
+		ns.InitMasque();
+		ns.SetMasqueChangedCallback(ApplyTrackerSkin);
+	end
+
+	-- Skins from other addons (e.g. Masque_Caith) may register after us; redraw once at login.
+	local loginFrame = CreateFrame("Frame");
+	loginFrame:RegisterEvent("PLAYER_LOGIN");
+	loginFrame:SetScript("OnEvent", function(self)
+		self:UnregisterAllEvents();
+		ApplyTrackerSkin();
+	end);
+
 	-- Runs after every tracker layout pass, so headers on newly shown modules get styled.
 	ns.RegisterLayoutCallback(ApplyTrackerSkin);
 	hooksecurefunc(tracker, "SetBackgroundAlpha", OnSetBackgroundAlpha);

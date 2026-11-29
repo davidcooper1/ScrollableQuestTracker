@@ -5,10 +5,13 @@
 	  - Scrollable Tracker (checkbox)
 	  - Max Height (slider)
 	  - Always Show Scroll Bar (checkbox)
-	  - Caith Style (checkbox)
+	  - Style (dropdown: Blizzard / Dark / Masque)
 	  - Background (opacity slider, 0-100%)
 
-	The rows use the same templates/fonts as Blizzard's rows. They live in our own panel frame
+	The rows use the same templates/fonts as Blizzard's rows. The Style row is built from the same
+	pieces as Blizzard's Edit Mode dropdown row (label + WowStyle1DropdownTemplate) rather than from
+	EditModeSettingDropdownTemplate itself, because that template reports changes to Blizzard's
+	settings dialog, which would run Edit Mode code from this addon. They live in our own panel frame
 	parented to the dialog (not inside Blizzard's pooled Settings frame), and the dialog's button
 	area is re-anchored below the panel with a plain SetPoint. The dialog's own Layout() then sizes
 	around it. Changes apply and save immediately; they aren't part of the Edit Mode layout data.
@@ -21,7 +24,7 @@ local ROW_WIDTH = 343;
 local ROW_SPACING = 2;
 
 local panel;
-local enableRow, heightRow, alwaysShowRow, skinRow, opacityRow;
+local enableRow, heightRow, alwaysShowRow, styleRow, opacityRow;
 local rows = {};
 
 local function GetDB()
@@ -102,6 +105,53 @@ local function CreateSliderRow(parent, label, minValue, maxValue, step, onChange
 	return row;
 end
 
+-- options: function returning { { value, text, tooltip, disabled }, ... }
+local function CreateDropdownRow(parent, label, getOptions, getValue, onSelect)
+	local row = CreateFrame("Frame", nil, parent);
+	row:SetSize(ROW_WIDTH, 32);
+
+	row.Label = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightMedium");
+	row.Label:SetSize(100, 32);
+	row.Label:SetJustifyH("LEFT");
+	row.Label:SetPoint("LEFT");
+	row.Label:SetText(label);
+
+	row.Dropdown = CreateFrame("DropdownButton", nil, row, "WowStyle1DropdownTemplate");
+	row.Dropdown:SetWidth(225);
+	row.Dropdown:SetPoint("LEFT", row.Label, "RIGHT", 5, 0);
+
+	local function IsSelected(value)
+		return getValue() == value;
+	end
+
+	local function SetSelected(value)
+		onSelect(value);
+	end
+
+	row.Dropdown:SetupMenu(function(_dropdown, rootDescription)
+		for _, option in ipairs(getOptions()) do
+			local radio = rootDescription:CreateRadio(option.text, IsSelected, SetSelected, option.value);
+			if option.disabled then
+				radio:SetEnabled(false);
+			end
+			if option.tooltip then
+				radio:SetTooltip(function(tooltip)
+					GameTooltip_SetTitle(tooltip, option.text);
+					GameTooltip_AddNormalLine(tooltip, option.tooltip, true);
+				end);
+			end
+		end
+	end);
+
+	row.Refresh = function(self)
+		-- Rebuild so the shown selection and the enabled state of each option are current.
+		self.Dropdown:GenerateMenu();
+		self:Show();
+	end
+
+	return row;
+end
+
 -- ***********************************************************************************************
 -- Panel
 -- ***********************************************************************************************
@@ -123,8 +173,8 @@ local function RefreshPanel()
 	enableRow:Refresh(db.enabled, false);
 	heightRow:Refresh(db.maxHeight, not scrolling);
 	alwaysShowRow:Refresh(db.alwaysShowScrollBar, not scrolling);
-	skinRow:Refresh(db.skinEnabled, false);
-	opacityRow:Refresh(db.backgroundOpacity, not db.skinEnabled);
+	styleRow:Refresh();
+	opacityRow:Refresh(db.backgroundOpacity, db.skinStyle == ns.STYLE_BLIZZARD);
 	LayoutRows();
 end
 
@@ -149,10 +199,31 @@ local function OnAlwaysShowToggled(checked)
 	RefreshPanel();
 end
 
-local function OnSkinToggled(checked)
-	GetDB().skinEnabled = checked;
-	ns.OnSettingsChanged();
-	RefreshPanel();
+local function GetStyleOptions()
+	local masqueAvailable = ns.IsMasqueAvailable and ns.IsMasqueAvailable();
+	return {
+		{ value = ns.STYLE_BLIZZARD, text = L.STYLE_BLIZZARD, tooltip = L.STYLE_BLIZZARD_TOOLTIP },
+		{ value = ns.STYLE_DARK, text = L.STYLE_DARK, tooltip = L.STYLE_DARK_TOOLTIP },
+		{
+			value = ns.STYLE_MASQUE,
+			text = L.STYLE_MASQUE,
+			tooltip = masqueAvailable and L.STYLE_MASQUE_TOOLTIP or L.STYLE_MASQUE_UNAVAILABLE,
+			disabled = not masqueAvailable,
+		},
+	};
+end
+
+local function GetStyle()
+	return GetDB().skinStyle;
+end
+
+local function OnStyleSelected(style)
+	if GetDB().skinStyle ~= style then
+		GetDB().skinStyle = style;
+		ns.OnSettingsChanged();
+		-- Called from inside the dropdown's own menu; refresh after the menu has closed.
+		C_Timer.After(0, RefreshPanel);
+	end
 end
 
 local function OnOpacityChanged(value)
@@ -177,10 +248,10 @@ local function CreatePanel(dialog)
 	heightRow = CreateSliderRow(panel, L.MAX_HEIGHT, ns.MAX_HEIGHT_MIN, ns.MAX_HEIGHT_MAX, ns.MAX_HEIGHT_STEP, OnMaxHeightChanged);
 	alwaysShowRow = CreateCheckboxRow(panel, L.ALWAYS_SHOW_SCROLLBAR, OnAlwaysShowToggled);
 
-	skinRow = CreateCheckboxRow(panel, L.SKIN, OnSkinToggled);
+	styleRow = CreateDropdownRow(panel, L.STYLE, GetStyleOptions, GetStyle, OnStyleSelected);
 	opacityRow = CreateSliderRow(panel, L.BACKGROUND_OPACITY, 0, 100, 5, OnOpacityChanged, FormatPercent);
 
-	rows = { enableRow, heightRow, alwaysShowRow, skinRow, opacityRow };
+	rows = { enableRow, heightRow, alwaysShowRow, styleRow, opacityRow };
 end
 
 -- Post-hook of EditModeSystemSettingsDialog:UpdateSettings(). Blizzard re-anchors its Buttons

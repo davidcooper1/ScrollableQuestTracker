@@ -1,4 +1,4 @@
-# Scrollable Quest Tracker (v0.5.0)
+# Scrollable Quest Tracker (v0.6.0)
 
 Adds a **Max Height** setting and a **scrollable** tracked-quest list to the default Objective Tracker. All settings live in Edit Mode, on the Objective Tracker's own settings panel.
 
@@ -18,8 +18,11 @@ The addon works straight away, with the tracker in its default spot under the mi
    - **Scrollable Tracker**: turns the feature on or off.
    - **Max Height**: 150–1000 px. This is the tallest the whole tracker (header included) will get. In the default position it's also capped at the space Blizzard gives the tracker there, so it never runs past where the default tracker would stop. In Edit Mode the selection box is exactly this tall, so you can see the space it will take up.
    - **Always Show Scroll Bar**: keeps the bar visible whenever there's something to scroll. When it's off, the bar fades in while you scroll, drag it or hover over it, then fades out.
-   - **Caith Style**: a dark, bevelled look in the spirit of the Masque: Caith button skin. It adds a charcoal border with black edges around the tracker (scroll bar included), darker grey header banners, a flat dark scroll bar, and a soft fade along the bottom of the list while there are more quests below.
-   - **Background**: how opaque the black background behind the tracker is (default 60%). While Caith Style is on, it replaces Blizzard's Opacity slider.
+   - **Style**: how the tracker looks.
+     - **Blizzard**: the default tracker look.
+     - **Dark** (default): a dark, bevelled look in the spirit of the Masque: Caith button skin. It adds a charcoal border with black edges around the tracker (scroll bar included), darker grey header banners, a black background, a flat dark scroll bar, and a soft fade along the bottom of the list while there are more quests below.
+     - **Masque**: the same as Dark, except the border comes from a Masque skin. Pick the skin in Masque's options under **Scrollable Quest Tracker → Tracker Border**, as you would for any other Masque group. The skin's button frame is stretched around the tracker at the same thickness it has on a button. This option needs [Masque](https://www.curseforge.com/wow/addons/masque) and is greyed out without it. If the group is disabled in Masque, or the chosen skin has no frame (such as Dream or Zoomed), the Dark border is used instead.
+   - **Background**: how opaque the black background behind the tracker is (default 60%). For the Dark and Masque styles, it replaces Blizzard's Opacity slider.
 2. Leave Edit Mode. When your tracked quests don't fit, scroll the mouse wheel over the tracker.
 
 When everything fits, the tracker looks and acts exactly like the default one. The mouse wheel only gets taken over when there's something to scroll, so camera zoom still works over a short tracker.
@@ -33,6 +36,7 @@ When everything fits, the tracker looks and acts exactly like the default one. T
 
 ## How it works (for maintenance)
 
+- `Masque.lua` (optional) registers the Masque group and reads the chosen skin's button frame (`Normal` layer, or `Border` if the skin hides `Normal`). It provides the texture or atlas, texture coordinates, colour and size. `Skin.lua` cuts that into four corners (the outer 25% of the texture on each side) and four stretched edges around the tracker.
 - `Compat.lua` detects the client from `GetBuildInfo()` (`ns.IS_FOREVER`, `ns.IS_RETAIL`) and holds the client-specific choices, with notes on what differs between the two clients' interface code.
 - `Core.lua` post-hooks the method that ends every tracker layout pass, including the deferred "dirty" updates. That's `UpdateHeaderPosition()` on WoW Forever and `Show()` on retail, which has no `UpdateHeaderPosition()`. It also hooks `ObjectiveTrackerFrame:UpdateHeight()`. `Skin.lua` runs from the same layout hook through `ns.RegisterLayoutCallback`.
 - Outside Edit Mode it makes the tracker frame tall enough that Blizzard never truncates the quest list. It moves the tracker's modules into a `ScrollFrame` below the header and limits that frame to Max Height. It also ends the background (`NineSlice`) at the bottom of that visible area and shrinks the clamp-to-screen rectangle to match.

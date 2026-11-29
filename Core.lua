@@ -32,9 +32,15 @@ ns.DEFAULTS = {
 	enabled = true,
 	maxHeight = 400,
 	alwaysShowScrollBar = false,
-	skinEnabled = true,
+	skinStyle = "dark",
 	backgroundOpacity = 60,
 };
+
+-- Display styles (Skin.lua). Saved as these strings.
+ns.STYLE_BLIZZARD = "blizzard";
+ns.STYLE_DARK = "dark";
+ns.STYLE_MASQUE = "masque";
+ns.STYLES = { ns.STYLE_BLIZZARD, ns.STYLE_DARK, ns.STYLE_MASQUE };
 
 ns.MAX_HEIGHT_MIN = 150;
 ns.MAX_HEIGHT_MAX = 1000;
@@ -662,6 +668,16 @@ end
 local function InitDB()
 	ScrollableQuestTrackerDB = ScrollableQuestTrackerDB or {};
 	db = ScrollableQuestTrackerDB;
+
+	-- 0.5.x and earlier saved a "Caith Style" checkbox; it became the Dark style.
+	if db.skinStyle == nil and db.skinEnabled ~= nil then
+		db.skinStyle = db.skinEnabled and ns.STYLE_DARK or ns.STYLE_BLIZZARD;
+	end
+	db.skinEnabled = nil;
+	if db.skinStyle ~= nil and not tContains(ns.STYLES, db.skinStyle) then
+		db.skinStyle = nil;
+	end
+
 	for key, value in pairs(ns.DEFAULTS) do
 		if db[key] == nil then
 			db[key] = value;
