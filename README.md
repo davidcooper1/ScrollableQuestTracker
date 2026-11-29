@@ -23,7 +23,7 @@ The addon works straight away, with the tracker in its default spot under the mi
      - **Dark** (default): a dark, bevelled look in the spirit of the Masque: Caith button skin. It adds a charcoal border with black edges around the tracker (scroll bar included), darker grey header banners, a black background, and a flat dark scroll bar.
      - **Masque**: the same as Dark, except the border comes from a Masque skin. Pick the skin in Masque's options under **Scrollable Quest Tracker → Tracker Border**, as you would for any other Masque group. The skin's button frame is stretched around the tracker at the same thickness it has on a button. With rounded skins, the background follows the skin's shape. This option needs [Masque](https://www.curseforge.com/wow/addons/masque) and is greyed out without it. If the group is disabled in Masque, or the chosen skin has no frame (such as Dream or Zoomed), the Dark border is used instead.
    - **Background**: how opaque the black background behind the tracker is (default 60%). For the Dark and Masque styles, it replaces Blizzard's Opacity slider.
-2. Leave Edit Mode. When your tracked quests don't fit, scroll the mouse wheel over the tracker. A small glowing down arrow at the bottom edge of the list shows there's more below, and goes away once you reach the end.
+2. Leave Edit Mode. When your tracked quests don't fit, scroll the mouse wheel over the tracker.
 
 When everything fits, the tracker looks and acts exactly like the default one. The mouse wheel only gets taken over when there's something to scroll, so camera zoom still works over a short tracker.
 

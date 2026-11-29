@@ -373,25 +373,6 @@ local function StyleHeaders(skinned)
 	end
 end
 
-local moreArrowOnSkin = nil;
-
--- The "more below" arrow (Core.lua) sits on the list's bottom edge; with the Dark or Masque style
--- it's centred on the bottom border instead.
-local function AnchorMoreArrow()
-	local holder = ns.GetMoreArrow();
-	local skinned = IsSkinEnabled() and skinFrame ~= nil;
-	if not holder or moreArrowOnSkin == skinned then
-		return;
-	end
-	moreArrowOnSkin = skinned;
-	holder:ClearAllPoints();
-	if skinned then
-		holder:SetPoint("CENTER", skinFrame, "BOTTOM", 0, (BORDER_PIXELS * GetPixel(skinFrame)) / 2);
-	else
-		holder:SetPoint("CENTER", tracker.NineSlice, "BOTTOM", 0, 0);
-	end
-end
-
 local lastAppliedSkinned = nil;
 
 local function ApplyTrackerSkin()
@@ -437,7 +418,6 @@ local function ApplyTrackerSkin()
 	end
 
 	lastAppliedSkinned = skinned;
-	AnchorMoreArrow();
 end
 
 -- Blizzard's Opacity setting re-sets the background panel's alpha; keep it hidden while skinned.
@@ -471,22 +451,18 @@ local function UpdateThumbColor()
 	SetColor(barParts.thumbFill, color);
 end
 
-local function StyleArrowTexture(texture)
-	local skinned = IsSkinEnabled();
-	texture:SetDesaturated(skinned);
-	if skinned then
-		texture:SetVertexColor(ARROW_TINT[1], ARROW_TINT[2], ARROW_TINT[3]);
-	else
-		texture:SetVertexColor(1, 1, 1);
-	end
-end
-
 local function StyleArrow(stepper)
-	if stepper.Texture then
-		StyleArrowTexture(stepper.Texture);
+	if not stepper.Texture then
+		return;
+	end
+	local skinned = IsSkinEnabled();
+	stepper.Texture:SetDesaturated(skinned);
+	if skinned then
+		stepper.Texture:SetVertexColor(ARROW_TINT[1], ARROW_TINT[2], ARROW_TINT[3]);
+	else
+		stepper.Texture:SetVertexColor(1, 1, 1);
 	end
 end
-
 
 local function LayoutBarParts()
 	if not barParts then
