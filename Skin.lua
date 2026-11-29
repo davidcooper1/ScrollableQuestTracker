@@ -163,7 +163,6 @@ local MASQUE_PIECES = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "CENTER", "RIGHT",
 
 
 local masqueBackground;				-- nine pieces of the skin's mask, the shaped background
-local masqueFadeInsetX = 0;			-- keeps the bottom fade out of the corner columns
 
 local function CreatePieces(parent, layer, subLevel, withCenter)
 	local pieces = {};
@@ -302,8 +301,6 @@ function ShowMasqueBorder(border)
 
 	LayoutPieces(masquePieces, skinFrame, border, border.r, border.g, border.b, border.a, border.blendMode);
 
-	-- Keep the bottom fade out of the corner columns, where curved corners are transparent.
-	masqueFadeInsetX = math.max(0, (border.width * border.cornerFractionX) - border.overhangX);
 
 	-- Background shaped like the skin's icon (its mask), so it follows rounded corners instead of
 	-- poking out past them. Without a mask, the plain square background is used.
@@ -404,7 +401,6 @@ local function ApplyTrackerSkin()
 			ShowMasqueBorder(masqueBorder);
 		else
 			HideMasqueBorder();
-			masqueFadeInsetX = 0;
 			background:Show();
 			ShowRings(true);
 		end
@@ -576,7 +572,6 @@ local FADE_FRAME_LEVEL = 60;		-- above the scroll bar (+50), below the border (+
 
 local fadeViewport;
 local fadeFrame, fadeTall, fadeMid, fadeShort;
-local appliedFadeInsetX = 0;
 
 local function SetBottomGradient(texture, alpha)
 	texture:SetGradient("VERTICAL", CreateColor(0, 0, 0, alpha), CreateColor(0, 0, 0, 0));
@@ -649,13 +644,6 @@ function ns.UpdateScrollFade()
 	local underBorder = (BORDER_PIXELS * GetPixel(skinFrame)) + PAD_BOTTOM;
 	local height = math.min(FADE_TALL_HEIGHT, viewport:GetHeight() * FADE_MAX_VIEW_FRACTION) + underBorder;
 	local scale = height / FADE_TALL_HEIGHT;
-	-- With a Masque border, stay out of the corner columns (see ShowMasqueBorder).
-	if appliedFadeInsetX ~= masqueFadeInsetX then
-		appliedFadeInsetX = masqueFadeInsetX;
-		fadeFrame:ClearAllPoints();
-		fadeFrame:SetPoint("BOTTOMLEFT", skinFrame, "BOTTOMLEFT", appliedFadeInsetX, 0);
-		fadeFrame:SetPoint("BOTTOMRIGHT", skinFrame, "BOTTOMRIGHT", -appliedFadeInsetX, 0);
-	end
 
 	fadeFrame:SetHeight(height);
 	fadeTall:SetHeight(height);
