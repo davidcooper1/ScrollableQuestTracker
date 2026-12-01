@@ -317,10 +317,10 @@ end
 local function CreateSkinFrame()
 	local nineSlice = tracker.NineSlice;
 
-	-- Child of the tracker's background panel, so it shows/hides and resizes with it, but ignores
-	-- its alpha (we set that panel to 0 while skinned).
-	skinFrame = CreateFrame("Frame", nil, nineSlice);
-	skinFrame:SetIgnoreParentAlpha(true);
+	-- Child of the tracker itself, not its background panel: it follows the tracker's alpha and
+	-- visibility (so it disappears with the tracker, e.g. when it's faded out in combat), but not
+	-- the panel's alpha, which we set to 0 while skinned. It still sizes to the panel.
+	skinFrame = CreateFrame("Frame", nil, tracker);
 	skinFrame:SetFrameLevel(tracker:GetFrameLevel());
 	skinFrame:SetPoint("TOPLEFT", nineSlice, "TOPLEFT", -PAD_LEFT, PAD_TOP);
 	skinFrame:SetPoint("TOPRIGHT", tracker, "TOPRIGHT", RIGHT_EDGE, PAD_TOP);
@@ -386,7 +386,8 @@ local function ApplyTrackerSkin()
 	end
 
 	if skinned then
-		skinFrame:Show();
+		-- Only while Blizzard's own background panel would be showing.
+		skinFrame:SetShown(tracker.NineSlice:IsShown());
 
 		-- Border: Masque's if that style is chosen and Masque can provide one, else the Dark rings.
 		local masqueBorder = nil;
