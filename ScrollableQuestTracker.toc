@@ -2,7 +2,7 @@
 ## Title: Scrollable Quest Tracker
 ## Notes: Adds a maximum height and a scrollable view to the default objective tracker. Settings live in Edit Mode.
 ## Author: david
-## Version: 0.6.0
+## Version: 0.6.1
 ## IconTexture: Interface\AddOns\ScrollableQuestTracker\Media\Icon
 ## SavedVariables: ScrollableQuestTrackerDB
 ## OptionalDeps: Masque
