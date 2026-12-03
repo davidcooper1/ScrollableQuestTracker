@@ -570,7 +570,7 @@ function ns.RegisterLayoutCallback(callback)
 end
 
 -- Called at the end of every tracker layout pass, including the deferred "dirty" updates. The hooked
--- method differs per client; see Compat.lua.
+-- method is chosen in Compat.lua.
 local inLayoutHook = false;
 local function OnTrackerUpdated()
 	if inLayoutHook then

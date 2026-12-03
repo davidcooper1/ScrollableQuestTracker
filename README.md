@@ -7,7 +7,7 @@ Supported clients: **WoW Forever** (1.60.x) and **Retail** (12.1.x). One downloa
 ## Install
 
 1. Copy the `ScrollableQuestTracker` folder into `World of Warcraft\<game folder>\Interface\AddOns\`, where the game folder is `_forever_` for WoW Forever or `_retail_` for retail.
-2. The `.toc` lists Interface `16001` (WoW Forever) and `120105` (retail 12.1.5). If a patch makes the game list the addon as out of date, run `/dump select(4, GetBuildInfo())` in-game and add that number to the `## Interface:` line (or tick "Load out of date AddOns").
+2. The `.toc` lists Interface `16001` (WoW Forever) and `120107` (retail 12.1.7). If a patch makes the game list the addon as out of date, run `/dump select(4, GetBuildInfo())` in-game and add that number to the `## Interface:` line (or tick "Load out of date AddOns").
 3. `/reload`
 
 ## Using it
@@ -37,8 +37,8 @@ When everything fits, the tracker looks and acts exactly like the default one. T
 ## How it works (for maintenance)
 
 - `Masque.lua` (optional) registers the Masque group and reads the chosen skin's button frame (`Normal` layer, or `Border` if the skin hides `Normal`). It provides the texture or atlas, texture coordinates, colour and size. `Skin.lua` cuts that into four corners and four stretched edges around the tracker. Each corner covers the part of the frame outside the button's edge plus a quarter of the button, so a skin's curved corners always stay whole.
-- `Compat.lua` detects the client from `GetBuildInfo()` (`ns.IS_RETAIL`) and holds the client-specific choices, with notes on what differs between the two clients' interface code.
-- `Core.lua` post-hooks the method that ends every tracker layout pass, including the deferred "dirty" updates. That's `UpdateHeaderPosition()` on WoW Forever and `Show()` on retail, which has no `UpdateHeaderPosition()`. It also hooks `ObjectiveTrackerFrame:UpdateHeight()`. `Skin.lua` runs from the same layout hook through `ns.RegisterLayoutCallback`.
+- `Compat.lua` holds the choices that can differ between clients, with notes on how the two clients' interface code compares. Since retail 12.1.7 the tracker code is identical in both.
+- `Core.lua` post-hooks the method that ends every tracker layout pass, including the deferred "dirty" updates. That's `UpdateHeaderPosition()`, or `Show()` on older retail builds that don't have it. It also hooks `ObjectiveTrackerFrame:UpdateHeight()`. `Skin.lua` runs from the same layout hook through `ns.RegisterLayoutCallback`.
 - Outside Edit Mode it makes the tracker frame tall enough that Blizzard never truncates the quest list. It moves the tracker's modules into a `ScrollFrame` below the header and limits that frame to Max Height. It also ends the background (`NineSlice`) at the bottom of that visible area and shrinks the clamp-to-screen rectangle to match.
 - The scroll bar is Blizzard's `MinimalScrollBar` template. `Skin.lua` restyles it, and draws the tracker border and background, using flat colour textures, so no art files are shipped. The border is sized in physical pixels, so it stays crisp at any UI scale.
 - **Taint:** quest item buttons in the tracker call a protected function, so the addon never replaces or calls Blizzard's tracker or Edit Mode Lua functions and never writes fields onto Blizzard frames. It only uses `hooksecurefunc`, reads values, and calls C widget methods (`SetHeight`, `SetPoint`, `SetParent`, `SetClampRectInsets`, and Edit Mode's saved `SetPointBase` / `ClearAllPointsBase`). If you ever see "blocked from an action" errors that point at this addon, that rule has been broken somewhere.

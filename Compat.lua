@@ -1,41 +1,26 @@
 --[[
 	Scrollable Quest Tracker - client compatibility
 
-	Detects which game client the addon is running in, and holds every choice that depends on it.
+	Holds the choices that can differ between game clients.
 	Supported clients:
 	  - WoW Forever   (1.60.x, Interface 160xx)
-	  - Retail WoW    (12.x,   Interface 12xxxx)
+	  - Retail WoW    (12.1.7+, Interface 1201xx)
 
-	Differences found by comparing the two clients' interface code:
+	As of retail 12.1.7, the objective tracker code (ObjectiveTrackerFrameMixin and
+	ObjectiveTrackerContainerMixin) is identical in both clients, so the addon uses the same hook
+	everywhere: ObjectiveTrackerFrameMixin:Update() ends every layout pass by calling
+	self:UpdateHeaderPosition(). It is called through method lookup on the frame, so
+	hooksecurefunc on it also catches the deferred "dirty" updates (whose closure holds the original
+	Update function).
 
-	  1. "A tracker layout pass just finished" hook point.
-	     - WoW Forever: ObjectiveTrackerFrameMixin:Update() ends by calling
-	       self:UpdateHeaderPosition() (it also positions the header for gamepad/top-padding
-	       providers).
-	     - Retail: there is no UpdateHeaderPosition. ObjectiveTrackerContainerMixin:Update() ends by
-	       anchoring the modules and the background (NineSlice), then calls self:Show().
-	     Both are called through method lookup on the frame, so hooksecurefunc on them also catches
-	     the deferred "dirty" updates (whose closure holds the original Update function).
-
-	  2. Top padding. WoW Forever computes topModulePadding (38 + top-padding providers); retail uses a
-	     fixed 38 from XML. The addon only reads tracker.topModulePadding, so no branch is needed.
-
-	Everything else the addon uses is identical in both clients: the Edit Mode tracker system and
-	settings dialog, the default-position (right-managed) container sizing, MinimalScrollBar,
-	MinimalSliderWithSteppers, PixelUtil and the math helpers.
+	Retail before 12.1.7 had no UpdateHeaderPosition; there, ObjectiveTrackerContainerMixin:Update()
+	ends by calling self:Show(), which is the fallback below.
 ]]
 
 local _, ns = ...;
 
-local _, _, _, tocVersion = GetBuildInfo();
-ns.IS_RETAIL = (tocVersion or 0) >= 100000;
-
--- Name of the tracker method that is called at the end of every layout pass (see 1. above).
--- Falls back to feature detection on clients we haven't seen.
+-- Name of the tracker method that is called at the end of every layout pass.
 function ns.GetLayoutHookMethod(tracker)
-	if ns.IS_RETAIL then
-		return "Show";
-	end
 	if tracker.UpdateHeaderPosition then
 		return "UpdateHeaderPosition";
 	end
