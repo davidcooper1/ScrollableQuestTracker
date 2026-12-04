@@ -173,10 +173,17 @@ end
 -- Tracker anchoring
 -- ***********************************************************************************************
 
+-- The top point on the same side as a bottom or middle anchor point.
+local TOP_POINT = {
+	BOTTOMLEFT = "TOPLEFT", LEFT = "TOPLEFT",
+	BOTTOM = "TOP", CENTER = "TOP",
+	BOTTOMRIGHT = "TOPRIGHT", RIGHT = "TOPRIGHT",
+};
+
 -- Outside Edit Mode the tracker frame can be much taller than what's visible. If it's anchored by
 -- its bottom or center, growing it would push the visible part upward, so while active we pin it
--- by its top-left at the same on-screen spot. Uses the original C widget methods saved by Edit
--- Mode (SetPointBase / ClearAllPointsBase) so Edit Mode's own Lua bookkeeping isn't touched.
+-- by its top at the same on-screen spot. Uses the original C widget methods saved by Edit Mode
+-- (SetPointBase / ClearAllPointsBase) so Edit Mode's own Lua bookkeeping isn't touched.
 local function EnsureTopAnchor()
 	-- In the default position the frame manager anchors the tracker by its top already.
 	if tracker:IsInDefaultPosition() or not (tracker.SetPointBase and tracker.ClearAllPointsBase) then
@@ -188,12 +195,31 @@ local function EnsureTopAnchor()
 		return;
 	end
 
+	local logicalHeight = GetEditModeTrackerHeight();
+
+	-- Preferred: the same anchor as the saved layout (same frame, same corner, same offsets), just
+	-- moved from the bottom/middle to the top. Like Blizzard's own anchor, this stays in the right
+	-- place when the UI scale or screen size changes.
+	local systemInfo = tracker.systemInfo;
+	local anchorInfo = systemInfo and systemInfo.anchorInfo;
+	local anchorInfo2 = systemInfo and systemInfo.anchorInfo2;
+	local topPoint = TOP_POINT[point];
+	if topPoint and anchorInfo and anchorInfo.point == point and not (anchorInfo2 and anchorInfo2.point) then
+		local scale = tracker:GetScale();
+		local rise = point:find("BOTTOM") and logicalHeight or (logicalHeight / 2);
+		tracker:ClearAllPointsBase();
+		tracker:SetPointBase(topPoint, anchorInfo.relativeTo, anchorInfo.relativePoint,
+			anchorInfo.offsetX / scale, (anchorInfo.offsetY / scale) + rise);
+		anchorConverted = true;
+		return;
+	end
+
+	-- Otherwise pin the top-left to the spot it's at now.
 	local left, bottom = tracker:GetLeft(), tracker:GetBottom();
 	if not (left and bottom) then
 		return;
 	end
 
-	local logicalHeight = GetEditModeTrackerHeight();
 	local top;
 	if point:find("BOTTOM") then
 		top = bottom + logicalHeight;
@@ -630,12 +656,25 @@ local function RunQueuedLayout()
 	RunLayout();
 end
 
-local function OnSystemAnchorApplied()
-	anchorConverted = false;
+local function QueueLayout()
 	if not layoutQueued then
 		layoutQueued = true;
 		C_Timer.After(0, RunQueuedLayout);
 	end
+end
+
+local function OnSystemAnchorApplied()
+	anchorConverted = false;
+	QueueLayout();
+end
+
+-- The UI scale or screen size changed (some layout addons change both along with the layout).
+-- Put the saved anchor back and pin it again for the new size.
+local function OnDisplayChanged()
+	if not IsEditModeActive() then
+		RestoreSavedAnchor();
+	end
+	QueueLayout();
 end
 
 function ns.OnSettingsChanged()
@@ -657,6 +696,12 @@ local function InitTracker()
 	end
 	EventRegistry:RegisterCallback("EditMode.Enter", OnEditModeEnter, ns);
 	EventRegistry:RegisterCallback("EditMode.Exit", OnEditModeExit, ns);
+
+	local displayWatcher = CreateFrame("Frame");
+	displayWatcher:RegisterEvent("UI_SCALE_CHANGED");
+	displayWatcher:RegisterEvent("DISPLAY_SIZE_CHANGED");
+	displayWatcher:SetScript("OnEvent", OnDisplayChanged);
+
 	if ns.InitSkin then
 		ns.InitSkin(tracker);
 	end
