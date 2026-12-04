@@ -1,4 +1,4 @@
-# Scrollable Quest Tracker (v0.6.2)
+# Scrollable Quest Tracker (v0.6.3)
 
 Adds a **Max Height** setting and a **scrollable** tracked-quest list to the default Objective Tracker. All settings live in Edit Mode, on the Objective Tracker's own settings panel.
 
