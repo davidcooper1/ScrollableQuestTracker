@@ -619,6 +619,25 @@ local function OnEditModeExit()
 	RunLayout();
 end
 
+-- Edit Mode re-anchored the tracker from its saved layout: switching layouts (from the Edit Mode
+-- window or from another addon), resetting the position, or any other layout change. That replaces
+-- our top-left pin with the layout's own anchor while the frame is still at our height, which shifts
+-- the visible part. Forget the pin and redo the layout once Edit Mode has also applied the layout's
+-- settings (e.g. height), which happens later in the same update.
+local layoutQueued = false;
+local function RunQueuedLayout()
+	layoutQueued = false;
+	RunLayout();
+end
+
+local function OnSystemAnchorApplied()
+	anchorConverted = false;
+	if not layoutQueued then
+		layoutQueued = true;
+		C_Timer.After(0, RunQueuedLayout);
+	end
+end
+
 function ns.OnSettingsChanged()
 	RunLayout();
 	if ns.ApplySkin then
@@ -633,6 +652,9 @@ local function InitTracker()
 	tracker = ObjectiveTrackerFrame;
 	hooksecurefunc(tracker, ns.GetLayoutHookMethod(tracker), OnTrackerUpdated);
 	hooksecurefunc(tracker, "UpdateHeight", OnTrackerHeightUpdated);
+	if tracker.ApplySystemAnchor then
+		hooksecurefunc(tracker, "ApplySystemAnchor", OnSystemAnchorApplied);
+	end
 	EventRegistry:RegisterCallback("EditMode.Enter", OnEditModeEnter, ns);
 	EventRegistry:RegisterCallback("EditMode.Exit", OnEditModeExit, ns);
 	if ns.InitSkin then
