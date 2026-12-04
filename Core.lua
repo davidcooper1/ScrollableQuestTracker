@@ -645,11 +645,7 @@ local function OnEditModeExit()
 	RunLayout();
 end
 
--- Edit Mode re-anchored the tracker from its saved layout: switching layouts (from the Edit Mode
--- window or from another addon), resetting the position, or any other layout change. That replaces
--- our top-left pin with the layout's own anchor while the frame is still at our height, which shifts
--- the visible part. Forget the pin and redo the layout once Edit Mode has also applied the layout's
--- settings (e.g. height), which happens later in the same update.
+-- Runs RunLayout once on the next frame, however many times it's asked for before then.
 local layoutQueued = false;
 local function RunQueuedLayout()
 	layoutQueued = false;
@@ -663,6 +659,11 @@ local function QueueLayout()
 	end
 end
 
+-- Edit Mode re-anchored the tracker from its saved layout: switching layouts (from the Edit Mode
+-- window or from another addon), resetting the position, or any other layout change. That replaces
+-- our top pin with the layout's own anchor while the frame is still at our height, which shifts the
+-- visible part. Forget the pin and redo the layout once Edit Mode has also applied the layout's
+-- settings (e.g. height), which happens later in the same update.
 local function OnSystemAnchorApplied()
 	anchorConverted = false;
 	QueueLayout();
