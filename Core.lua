@@ -8,10 +8,11 @@
 
 	  1. Gives the tracker frame enough height that it never truncates while you're playing.
 	  2. Moves the tracker's modules into a ScrollFrame (a clipped viewport) that sits under the
-	     tracker header and is never taller than the chosen Max Height.
+	     tracker header and is never taller than Blizzard's own Height setting
+	     (or, in the default position, the space Blizzard gives the tracker there).
 	  3. Adds a minimal scroll bar next to the viewport that fades in while you scroll.
 
-	In Edit Mode the tracker is sized to exactly Max Height, so the selection box you drag around
+	In Edit Mode the tracker keeps Blizzard's own size (the Height setting), so the selection box you drag around
 	shows the real footprint of the tracker.
 
 	Taint safety
@@ -30,7 +31,6 @@ local ADDON_NAME, ns = ...;
 
 ns.DEFAULTS = {
 	enabled = true,
-	maxHeight = 400,
 	alwaysShowScrollBar = false,
 	skinStyle = "dark",
 	backgroundOpacity = 60,
@@ -42,9 +42,8 @@ ns.STYLE_DARK = "dark";
 ns.STYLE_MASQUE = "masque";
 ns.STYLES = { ns.STYLE_BLIZZARD, ns.STYLE_DARK, ns.STYLE_MASQUE };
 
-ns.MAX_HEIGHT_MIN = 150;
-ns.MAX_HEIGHT_MAX = 1000;
-ns.MAX_HEIGHT_STEP = 10;
+-- Blizzard's own fallback when the tracker has no Height setting yet.
+local BLIZZARD_DEFAULT_HEIGHT = 800;
 
 -- Viewport clip margins around the tracker's own width. POI buttons and some header art hang
 -- past the tracker's left/right edges, so the clip region is wider than the tracker.
@@ -97,7 +96,7 @@ end
 -- In the default position the tracker lives in RightManagedFrameContainer, which has a fixed height
 -- (screen height minus the minimap and a margin). Blizzard's UpdateHeight() fills the tracker down to
 -- the bottom of that container: containerHeight + offsetY of the tracker's anchor. Same formula here,
--- read-only, so Max Height can be capped to that space.
+-- read-only, so the visible list can end at the same place.
 local function GetDefaultPositionSpace()
 	local _, _, _, _, offsetY = tracker:GetPoint(1);
 	local parent = tracker:GetParent();
@@ -112,17 +111,14 @@ local function ShouldBeActive()
 	return db and db.enabled and IsTrackerInitialized();
 end
 
--- The Max Height actually in effect: the setting, capped in the default position to the space
--- Blizzard would give the tracker there (so it never runs past where the default tracker stops).
+-- The tallest the tracker gets: Blizzard's own Height setting from the tracker's Edit Mode panel
+-- (saved per layout). In the default position, where Blizzard hides that setting, it's the space
+-- Blizzard gives the tracker there, so the list ends where the default tracker would.
 local function GetMaxHeight()
-	local maxHeight = Clamp(db.maxHeight or ns.DEFAULTS.maxHeight, ns.MAX_HEIGHT_MIN, ns.MAX_HEIGHT_MAX);
 	if tracker:IsInDefaultPosition() then
-		local space = GetDefaultPositionSpace();
-		if space then
-			maxHeight = math.min(maxHeight, space);
-		end
+		return GetDefaultPositionSpace() or BLIZZARD_DEFAULT_HEIGHT;
 	end
-	return maxHeight;
+	return tracker.editModeHeight or BLIZZARD_DEFAULT_HEIGHT;
 end
 
 local function GetModules()
@@ -285,7 +281,7 @@ local function ComputeTargetHeight(topPadding, contentHeight, truncated)
 end
 
 local function ApplyTrackerHeight(height)
-	-- Only the top Max Height of the frame is ever visible, so clamp-to-screen should only consider
+	-- Only the top GetMaxHeight() of the frame is ever visible, so clamp-to-screen should only consider
 	-- that part. A positive bottom inset moves the clamp rect's bottom edge up.
 	local bottomInset = 0;
 	if not IsEditModeActive() then
@@ -506,7 +502,7 @@ local function Deactivate()
 	else
 		RestoreSavedAnchor();
 		-- Same height Blizzard's ObjectiveTrackerContainerMixin:UpdateHeight() uses for a moved tracker.
-		tracker:SetHeight(math.max(tracker.editModeHeight or 800, GetMustFitHeight()));
+		tracker:SetHeight(math.max(tracker.editModeHeight or BLIZZARD_DEFAULT_HEIGHT, GetMustFitHeight()));
 	end
 end
 
@@ -731,7 +727,8 @@ local function InitDB()
 			db[key] = value;
 		end
 	end
-	db.maxHeight = Clamp(db.maxHeight, ns.MAX_HEIGHT_MIN, ns.MAX_HEIGHT_MAX);
+	-- 0.6.x and earlier had their own Max Height; Blizzard's Height setting replaces it.
+	db.maxHeight = nil;
 	db.backgroundOpacity = Clamp(db.backgroundOpacity, 0, 100);
 	ns.db = db;
 end

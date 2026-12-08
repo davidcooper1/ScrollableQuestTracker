@@ -3,7 +3,6 @@
 
 	Adds rows under the Objective Tracker's own settings in the Edit Mode settings dialog:
 	  - Scrollable Tracker (checkbox)
-	  - Max Height (slider)
 	  - Always Show Scroll Bar (checkbox)
 	  - Style (dropdown: Blizzard / Dark / Masque)
 	  - Background (opacity slider, 0-100%)
@@ -24,7 +23,7 @@ local ROW_WIDTH = 343;
 local ROW_SPACING = 2;
 
 local panel;
-local enableRow, heightRow, alwaysShowRow, styleRow, opacityRow;
+local enableRow, alwaysShowRow, styleRow, opacityRow;
 local rows = {};
 
 local function GetDB()
@@ -171,7 +170,6 @@ local function RefreshPanel()
 	local scrolling = db.enabled;
 
 	enableRow:Refresh(db.enabled, false);
-	heightRow:Refresh(db.maxHeight, not scrolling);
 	alwaysShowRow:Refresh(db.alwaysShowScrollBar, not scrolling);
 	styleRow:Refresh();
 	opacityRow:Refresh(db.backgroundOpacity, db.skinStyle == ns.STYLE_BLIZZARD);
@@ -182,15 +180,6 @@ local function OnEnableToggled(checked)
 	GetDB().enabled = checked;
 	ns.OnSettingsChanged();
 	RefreshPanel();
-end
-
-local function OnMaxHeightChanged(value)
-	local db = GetDB();
-	value = Clamp(value, ns.MAX_HEIGHT_MIN, ns.MAX_HEIGHT_MAX);
-	if db.maxHeight ~= value then
-		db.maxHeight = value;
-		ns.OnSettingsChanged();
-	end
 end
 
 local function OnAlwaysShowToggled(checked)
@@ -245,13 +234,12 @@ local function CreatePanel(dialog)
 	panel:Hide();
 
 	enableRow = CreateCheckboxRow(panel, L.ENABLE, OnEnableToggled);
-	heightRow = CreateSliderRow(panel, L.MAX_HEIGHT, ns.MAX_HEIGHT_MIN, ns.MAX_HEIGHT_MAX, ns.MAX_HEIGHT_STEP, OnMaxHeightChanged);
 	alwaysShowRow = CreateCheckboxRow(panel, L.ALWAYS_SHOW_SCROLLBAR, OnAlwaysShowToggled);
 
 	styleRow = CreateDropdownRow(panel, L.STYLE, GetStyleOptions, GetStyle, OnStyleSelected);
 	opacityRow = CreateSliderRow(panel, L.BACKGROUND_OPACITY, 0, 100, 5, OnOpacityChanged, FormatPercent);
 
-	rows = { enableRow, heightRow, alwaysShowRow, styleRow, opacityRow };
+	rows = { enableRow, alwaysShowRow, styleRow, opacityRow };
 end
 
 -- Post-hook of EditModeSystemSettingsDialog:UpdateSettings(). Blizzard re-anchors its Buttons

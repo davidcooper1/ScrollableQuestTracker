@@ -2,7 +2,6 @@ local _, ns = ...
 
 ns.L = {
 	ENABLE = "Scrollable Tracker",
-	MAX_HEIGHT = "Max Height",
 	ALWAYS_SHOW_SCROLLBAR = "Always Show Scroll Bar",
 	STYLE = "Style",
 	STYLE_BLIZZARD = "Blizzard",
