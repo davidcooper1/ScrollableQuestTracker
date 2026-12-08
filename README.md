@@ -1,4 +1,4 @@
-# Scrollable Quest Tracker (v0.6.3)
+# Scrollable Quest Tracker (v0.7.0)
 
 Makes the default Objective Tracker's tracked-quest list **scrollable** within Blizzard's own **Height** setting. All settings live in Edit Mode, on the Objective Tracker's own settings panel.
 
