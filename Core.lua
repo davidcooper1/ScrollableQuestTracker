@@ -77,6 +77,8 @@ local anchorConverted = false;
 -- frame's own size and anchor, so for that moment the tracker goes back to Blizzard's size and
 -- saved anchor; the rest of the time it looks the same in Edit Mode as while playing.
 local holding = false;
+-- True right after turning off, until Blizzard has laid the tracker out again at its own height.
+local restorePending = false;
 local lastTargetHeight = nil;
 local scrollRange = 0;
 local canScroll = false;
@@ -467,6 +469,24 @@ end
 -- Activation
 -- ***********************************************************************************************
 
+-- Second half of turning off: hand the modules back to the tracker. Runs after Blizzard's next layout
+-- pass, once it has dropped whatever no longer fits at its own height.
+local function FinishDeactivate()
+	if not restorePending then
+		return;
+	end
+	restorePending = false;
+
+	RestoreModules();
+
+	-- Same spot as while clipped (the scroll child's top is the tracker's top), now on the tracker.
+	local firstModule = GetModuleStack();
+	if firstModule then
+		firstModule:SetPoint("TOP", tracker, "TOP", 0, -(tracker.topModulePadding or 0));
+	end
+	viewport:Hide();
+end
+
 local function Deactivate()
 	if not active then
 		return;
@@ -476,23 +496,28 @@ local function Deactivate()
 	canScroll = false;
 	scrollRange = 0;
 
-	RestoreModules();
-
-	-- Re-apply the anchors Blizzard's own layout would have set, so nothing jumps before its next update.
-	local firstModule, lastModule = GetModuleStack();
-	local topPadding = tracker.topModulePadding or 0;
-	if firstModule then
-		firstModule:SetPoint("TOP", tracker, "TOP", 0, -topPadding);
-	end
-	if lastModule then
-		tracker.NineSlice:SetPoint("BOTTOM", lastModule, "BOTTOM", 0, -(tracker.bottomModulePadding or 10));
-	end
-
 	viewport:SetVerticalScroll(0);
 	viewport:EnableMouseWheel(false);
-	viewport:Hide();
 	scrollBar:Hide();
 	fader:Hide();
+
+	-- Until Blizzard lays the tracker out again at its own height, the whole list is still there and
+	-- would briefly show at full length. Keep it clipped to Blizzard's height instead: the viewport
+	-- covers the tracker from its top edge, so the modules sit exactly where Blizzard puts them, and
+	-- the background ends at the bottom of that height. FinishDeactivate then hands the modules back.
+	local firstModule = GetModuleStack();
+	local topPadding = tracker.topModulePadding or 0;
+	viewport:ClearAllPoints();
+	viewport:SetPoint("TOPLEFT", tracker, "TOPLEFT", -CLIP_LEFT, 0);
+	viewport:SetPoint("TOPRIGHT", tracker, "TOPRIGHT", CLIP_RIGHT, 0);
+	viewport:SetHeight(math.max(GetEditModeTrackerHeight(), 1));
+	if firstModule then
+		firstModule:SetPoint("TOP", scrollChild, "TOP", 0, -topPadding);
+		tracker.NineSlice:SetPoint("BOTTOM", viewport, "BOTTOM", 0, 0);
+	end
+	restorePending = true;
+	-- In case Blizzard has nothing to lay out again.
+	C_Timer.After(0.2, FinishDeactivate);
 
 	tracker:SetClampRectInsets(0, 0, 0, 0);
 
@@ -520,6 +545,7 @@ local function Activate()
 	end
 	CreateFrames();
 	active = true;
+	restorePending = false;
 	viewport:Show();
 end
 
@@ -530,7 +556,11 @@ local function RunLayout()
 	end
 
 	if not ShouldBeActive() then
-		Deactivate();
+		if active then
+			Deactivate();
+		else
+			FinishDeactivate();
+		end
 		return;
 	end
 
