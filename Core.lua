@@ -73,6 +73,10 @@ local viewport, scrollChild, barHolder, scrollBar, fader;
 
 local active = false;
 local anchorConverted = false;
+-- True while the tracker is held with the mouse in Edit Mode. Edit Mode saves the position from the
+-- frame's own size and anchor, so for that moment the tracker goes back to Blizzard's size and
+-- saved anchor; the rest of the time it looks the same in Edit Mode as while playing.
+local holding = false;
 local lastTargetHeight = nil;
 local scrollRange = 0;
 local canScroll = false;
@@ -85,9 +89,6 @@ local reparentedModules = {};
 -- Helpers
 -- ***********************************************************************************************
 
-local function IsEditModeActive()
-	return EditModeManagerFrame and EditModeManagerFrame:IsEditModeActive();
-end
 
 local function IsTrackerInitialized()
 	return tracker and tracker.IsInitialized and tracker:IsInitialized();
@@ -263,7 +264,7 @@ end
 local function ComputeTargetHeight(topPadding, contentHeight, truncated)
 	local maxHeight = GetMaxHeight();
 
-	if IsEditModeActive() then
+	if holding then
 		return GetEditModeTrackerHeight();
 	end
 
@@ -284,13 +285,16 @@ local function ApplyTrackerHeight(height)
 	-- Only the top GetMaxHeight() of the frame is ever visible, so clamp-to-screen should only consider
 	-- that part. A positive bottom inset moves the clamp rect's bottom edge up.
 	local bottomInset = 0;
-	if not IsEditModeActive() then
+	if not holding then
 		bottomInset = math.max(0, height - GetMaxHeight());
 	end
 	tracker:SetClampRectInsets(0, 0, 0, bottomInset);
 
 	if math.abs(tracker:GetHeight() - height) > 0.5 then
 		tracker:SetHeight(height);
+		if ns.UpdateSelection then
+			ns.UpdateSelection();
+		end
 	end
 end
 
@@ -504,6 +508,10 @@ local function Deactivate()
 		-- Same height Blizzard's ObjectiveTrackerContainerMixin:UpdateHeight() uses for a moved tracker.
 		tracker:SetHeight(math.max(tracker.editModeHeight or BLIZZARD_DEFAULT_HEIGHT, GetMustFitHeight()));
 	end
+
+	if ns.UpdateSelection then
+		ns.UpdateSelection();
+	end
 end
 
 local function Activate()
@@ -529,7 +537,6 @@ local function RunLayout()
 	Activate();
 	ReparentModules(scrollChild);
 
-	local editMode = IsEditModeActive();
 	local topPadding = tracker.topModulePadding or 0;
 	local firstModule, lastModule, stackHeight, truncated = GetModuleStack();
 	local contentHeight = lastModule and (stackHeight + (tracker.bottomModulePadding or 10)) or 0;
@@ -558,7 +565,7 @@ local function RunLayout()
 		tracker.NineSlice:SetPoint("BOTTOM", viewport, "BOTTOM", 0, 0);
 	end
 
-	scrollRange = editMode and 0 or math.max(0, contentHeight - viewHeight);
+	scrollRange = math.max(0, contentHeight - viewHeight);
 	if scrollRange < 0.5 then
 		scrollRange = 0;
 	end
@@ -572,7 +579,7 @@ local function RunLayout()
 	SyncScrollBar(viewHeight, contentHeight);
 	UpdateFader();
 
-	if not editMode then
+	if not holding then
 		EnsureTopAnchor();
 	end
 
@@ -615,13 +622,12 @@ end
 -- Blizzard's UpdateHeight() just set the height it wants; put ours back.
 local function OnTrackerHeightUpdated()
 	if ShouldBeActive() then
-		if active and lastTargetHeight then
-			if IsEditModeActive() then
-				lastTargetHeight = GetEditModeTrackerHeight();
-			end
+		if active and lastTargetHeight and holding then
+			lastTargetHeight = GetEditModeTrackerHeight();
 			ApplyTrackerHeight(lastTargetHeight);
 		else
-			RunLayout();
+			-- Also redraws the skin and the Edit Mode selection for a new Height setting.
+			OnTrackerUpdated();
 		end
 	elseif active then
 		Deactivate();
@@ -633,11 +639,35 @@ local function OnEditModeEnter()
 		return;
 	end
 	viewport:SetVerticalScroll(0);
-	RestoreSavedAnchor();
 	RunLayout();
 end
 
 local function OnEditModeExit()
+	holding = false;
+	RunLayout();
+end
+
+-- Mouse down on the tracker's Edit Mode selection, before any drag starts: give the tracker
+-- Blizzard's own size and saved anchor, so the position Edit Mode saves on drop is the same as
+-- without this addon. Mouse up (or the end of the drag) puts ours back.
+local function OnSelectionMouseDown()
+	if not active or holding then
+		return;
+	end
+	holding = true;
+	if not tracker:IsInDefaultPosition() then
+		RestoreSavedAnchor();
+	end
+	lastTargetHeight = GetEditModeTrackerHeight();
+	ApplyTrackerHeight(lastTargetHeight);
+end
+
+local function OnSelectionReleased()
+	if not holding then
+		return;
+	end
+	holding = false;
+	anchorConverted = false;
 	RunLayout();
 end
 
@@ -668,7 +698,7 @@ end
 -- The UI scale or screen size changed (some layout addons change both along with the layout).
 -- Put the saved anchor back and pin it again for the new size.
 local function OnDisplayChanged()
-	if not IsEditModeActive() then
+	if not holding then
 		RestoreSavedAnchor();
 	end
 	QueueLayout();
@@ -676,6 +706,16 @@ end
 
 -- How far the scroll bar reaches past the tracker's right edge (Skin.lua sizes the Edit Mode
 -- selection to include it). Nil until the scroll bar exists.
+-- The height Blizzard gives the tracker (its Height setting, or the default position's space, but
+-- at least what must fit). Skin.lua sizes the Edit Mode selection to it.
+function ns.GetTrackerLayoutHeight()
+	return GetEditModeTrackerHeight();
+end
+
+function ns.IsActive()
+	return active;
+end
+
 function ns.GetScrollBarReach()
 	if not scrollBar then
 		return nil;
@@ -702,6 +742,11 @@ local function InitTracker()
 	end
 	EventRegistry:RegisterCallback("EditMode.Enter", OnEditModeEnter, ns);
 	EventRegistry:RegisterCallback("EditMode.Exit", OnEditModeExit, ns);
+	if tracker.Selection then
+		tracker.Selection:HookScript("OnMouseDown", OnSelectionMouseDown);
+		tracker.Selection:HookScript("OnMouseUp", OnSelectionReleased);
+		tracker.Selection:HookScript("OnDragStop", OnSelectionReleased);
+	end
 
 	local displayWatcher = CreateFrame("Frame");
 	displayWatcher:RegisterEvent("UI_SCALE_CHANGED");

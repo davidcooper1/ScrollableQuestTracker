@@ -400,6 +400,13 @@ local function AnchorSelection()
 		right = ns.GetScrollBarReach() or 0;
 	end
 
+	-- While the addon is active the tracker frame runs far below what's visible. End the box where
+	-- Blizzard's tracker would end (its layout height down from the top). Edit Mode reads these
+	-- offsets as relative to the tracker's own corners, so keep both points on those corners.
+	if ns.IsActive() then
+		bottom = bottom + math.max(0, tracker:GetHeight() - ns.GetTrackerLayoutHeight());
+	end
+
 	local key = left .. ":" .. right .. ":" .. top .. ":" .. bottom;
 	if selectionApplied == key then
 		return;
@@ -409,6 +416,9 @@ local function AnchorSelection()
 	selection:SetPoint("TOPLEFT", tracker, "TOPLEFT", left, top);
 	selection:SetPoint("BOTTOMRIGHT", tracker, "BOTTOMRIGHT", right, bottom);
 end
+
+-- Core.lua calls this when it changes the tracker's height.
+ns.UpdateSelection = AnchorSelection;
 
 -- Blizzard anchors the Selection itself the first time the tracker is selected; redo ours after.
 local function OnAnchorSelectionFrame()
