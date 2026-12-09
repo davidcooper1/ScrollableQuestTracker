@@ -674,6 +674,15 @@ local function OnDisplayChanged()
 	QueueLayout();
 end
 
+-- How far the scroll bar reaches past the tracker's right edge (Skin.lua sizes the Edit Mode
+-- selection to include it). Nil until the scroll bar exists.
+function ns.GetScrollBarReach()
+	if not scrollBar then
+		return nil;
+	end
+	return SCROLLBAR_OFFSET_X + scrollBar:GetWidth();
+end
+
 function ns.OnSettingsChanged()
 	RunLayout();
 	if ns.ApplySkin then

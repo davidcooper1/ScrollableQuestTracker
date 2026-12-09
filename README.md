@@ -32,6 +32,7 @@ When everything fits, the tracker looks and acts exactly like the default one. T
 ## Notes and limits
 
 - The addon's own settings are account-wide and save as soon as you change them. They aren't part of Edit Mode layouts, so **Revert Changes** and switching layouts don't affect them. Blizzard's Height setting is per layout, as usual.
+- In Edit Mode the tracker's selection box covers the scroll bar, and with Dark or Masque the border too, so frames snap beside what you actually see instead of underneath it.
 - In Edit Mode the tracker isn't scrollable. It shows what fits inside the Height setting, the way the default tracker does.
 - In the default position Blizzard's frame manager keeps placing the tracker as usual; the addon only controls its height. If you've moved the tracker and it was saved anchored by its bottom or center, the addon pins it by its top (same corner and offsets as the saved anchor, just moved to the top edge) while you're playing, so growing content doesn't push it upward. The saved Edit Mode anchor is never changed, and it's put back when you enter Edit Mode or turn the feature off. Whenever Edit Mode re-applies a layout (switching layouts, including from another addon, or resetting the position), or the UI scale or screen size changes, the addon picks up the new position right away.
 

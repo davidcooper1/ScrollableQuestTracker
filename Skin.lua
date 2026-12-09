@@ -375,6 +375,47 @@ end
 
 local lastAppliedSkinned = nil;
 
+-- ***********************************************************************************************
+-- Edit Mode selection
+-- ***********************************************************************************************
+
+-- Edit Mode snaps the tracker to other frames, and draws its selection box, using its Selection
+-- frame. Blizzard fits that to the tracker's own background: 30 past its left edge, flush with the
+-- other three. Our scroll bar, and with Dark/Masque the border, reach past that, so a frame snapped
+-- beside the tracker ended up underneath them. Fit the Selection to what we actually draw.
+-- (C widget calls on Blizzard's Selection frame only; nothing is written to it.)
+local BLIZZARD_SELECTION_LEFT = -30;
+local selectionApplied;
+
+local function AnchorSelection()
+	local selection = tracker and tracker.Selection;
+	if not selection then
+		return;
+	end
+
+	local left, right, top, bottom = BLIZZARD_SELECTION_LEFT, 0, 0, 0;
+	if IsSkinEnabled() then
+		left, right, top, bottom = BLIZZARD_SELECTION_LEFT - PAD_LEFT, RIGHT_EDGE, PAD_TOP, -PAD_BOTTOM;
+	elseif GetDB() and GetDB().enabled then
+		right = ns.GetScrollBarReach() or 0;
+	end
+
+	local key = left .. ":" .. right .. ":" .. top .. ":" .. bottom;
+	if selectionApplied == key then
+		return;
+	end
+	selectionApplied = key;
+	selection:ClearAllPoints();
+	selection:SetPoint("TOPLEFT", tracker, "TOPLEFT", left, top);
+	selection:SetPoint("BOTTOMRIGHT", tracker, "BOTTOMRIGHT", right, bottom);
+end
+
+-- Blizzard anchors the Selection itself the first time the tracker is selected; redo ours after.
+local function OnAnchorSelectionFrame()
+	selectionApplied = nil;
+	AnchorSelection();
+end
+
 local function ApplyTrackerSkin()
 	if not tracker then
 		return;
@@ -419,6 +460,7 @@ local function ApplyTrackerSkin()
 	end
 
 	lastAppliedSkinned = skinned;
+	AnchorSelection();
 end
 
 -- Blizzard's Opacity setting re-sets the background panel's alpha; keep it hidden while skinned.
@@ -572,5 +614,8 @@ function ns.InitSkin(trackerFrame)
 	-- Runs after every tracker layout pass, so headers on newly shown modules get styled.
 	ns.RegisterLayoutCallback(ApplyTrackerSkin);
 	hooksecurefunc(tracker, "SetBackgroundAlpha", OnSetBackgroundAlpha);
+	if tracker.AnchorSelectionFrame then
+		hooksecurefunc(tracker, "AnchorSelectionFrame", OnAnchorSelectionFrame);
+	end
 	ApplyTrackerSkin();
 end
